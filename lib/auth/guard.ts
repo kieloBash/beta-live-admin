@@ -1,14 +1,21 @@
-import { Role } from "@/app/generated/prisma/enums"
+// lib/auth/guard.ts
+
 import { jwtVerify } from "jose"
 import { NextRequest, NextResponse } from "next/server"
-
-const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET ?? "")
+import { Role } from "@/app/generated/prisma/enums"
 
 export type JwtPayload = {
-    sub: string       // user id
+    sub: string
     email: string
     role: Role
     name: string
+    username: string
+}
+
+function getSecret() {
+    const secret = process.env.JWT_SECRET
+    if (!secret) throw new Error("JWT_SECRET is not set")
+    return new TextEncoder().encode(secret)
 }
 
 /**
@@ -25,7 +32,7 @@ export async function requireAuth(request: NextRequest): Promise<JwtPayload> {
     const token = authHeader.slice(7)
 
     try {
-        const { payload } = await jwtVerify(token, JWT_SECRET)
+        const { payload } = await jwtVerify(token, getSecret())
         return payload as unknown as JwtPayload
     } catch {
         throw NextResponse.json({ error: "Unauthorized" }, { status: 401 })

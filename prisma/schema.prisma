@@ -24,3 +24,28 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
+
+model Category {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  quickPrices QuickPrice[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model QuickPrice {
+  id         String   @id @default(cuid())
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  price      Decimal  @db.Decimal(10, 2)
+  createdAt  DateTime @default(now())
+}
+
+model BundlePrice {
+  id              String    @id @default(cuid())
+  componentPrices Decimal[] @db.Decimal(10, 2)
+  bundleTotal     Decimal   @db.Decimal(10, 2)
+  pfDiscount      Decimal   @db.Decimal(10, 2)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}

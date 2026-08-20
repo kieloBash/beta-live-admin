@@ -1,11 +1,16 @@
 // lib/services/auth.service.ts
 
+import prisma from "@/lib/prisma"
 import bcrypt from "bcryptjs"
 import { SignJWT } from "jose"
-import prisma from "@/lib/prisma"
 
-const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET ?? "")
 const JWT_EXPIRY = "8h"
+
+function getSecret() {
+    const secret = process.env.JWT_SECRET
+    if (!secret) throw new Error("JWT_SECRET is not set")
+    return new TextEncoder().encode(secret)
+}
 
 export type SafeUser = {
     id: string
@@ -24,7 +29,6 @@ export async function loginUser(
     identifier: string,
     password: string
 ): Promise<LoginResult> {
-    // Find user by email or username
     const user = await prisma.user.findFirst({
         where: {
             OR: [
@@ -34,19 +38,11 @@ export async function loginUser(
         },
     })
 
-    if (!user) {
-        throw new Error("Invalid credentials")
-    }
-
-    if (!user.isActive) {
-        throw new Error("Account is deactivated")
-    }
+    if (!user) throw new Error("Invalid credentials")
+    if (!user.isActive) throw new Error("Account is deactivated")
 
     const passwordMatch = await bcrypt.compare(password, user.passwordHash)
-
-    if (!passwordMatch) {
-        throw new Error("Invalid credentials")
-    }
+    if (!passwordMatch) throw new Error("Invalid credentials")
 
     const token = await new SignJWT({
         sub: user.id,
@@ -58,7 +54,7 @@ export async function loginUser(
         .setProtectedHeader({ alg: "HS256" })
         .setExpirationTime(JWT_EXPIRY)
         .setIssuedAt()
-        .sign(JWT_SECRET)
+        .sign(getSecret())
 
     return {
         token,
