@@ -1,3 +1,5 @@
+// app/api/auth/login/route.ts
+
 import { NextRequest, NextResponse } from "next/server"
 import { loginUser } from "@/lib/services/auth.service"
 import { loginSchema } from "@/features/auth"
@@ -14,17 +16,16 @@ export async function POST(request: NextRequest) {
             )
         }
 
-        const { email, password } = parsed.data
-        const result = await loginUser(email, password)
+        const { identifier, password } = parsed.data
+        const result = await loginUser(identifier, password)
 
         const response = NextResponse.json({ data: result }, { status: 200 })
 
-        // Set HTTP-only cookie so middleware can read it on redirect
         response.cookies.set("auth_token", result.token, {
             httpOnly: true,
             sameSite: "lax",
             path: "/",
-            maxAge: 60 * 60 * 8, // 8 hours, matching JWT expiry
+            maxAge: 60 * 60 * 8,
             secure: process.env.NODE_ENV === "production",
         })
 

@@ -1,3 +1,5 @@
+// app/(auth)/login/page.tsx
+
 "use client"
 
 import { Button } from "@/components/ui/button"
@@ -15,7 +17,7 @@ export default function LoginPage() {
     const form = useForm<LoginInput>({
         resolver: zodResolver(loginSchema),
         defaultValues: {
-            email: "",
+            identifier: "",
             password: "",
         },
     })
@@ -60,17 +62,17 @@ export default function LoginPage() {
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
 
                     <Controller
-                        name="email"
+                        name="identifier"
                         control={form.control}
                         render={({ field, fieldState }) => (
                             <Field data-invalid={fieldState.invalid}>
-                                <FieldLabel htmlFor={field.name}>Email</FieldLabel>
+                                <FieldLabel htmlFor={field.name}>Email or username</FieldLabel>
                                 <Input
                                     {...field}
                                     id={field.name}
-                                    type="email"
-                                    autoComplete="email"
-                                    placeholder="you@example.com"
+                                    type="text"
+                                    autoComplete="username"
+                                    placeholder="you@example.com or johndoe"
                                     aria-invalid={fieldState.invalid}
                                     disabled={isPending}
                                 />

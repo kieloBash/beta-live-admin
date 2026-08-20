@@ -11,6 +11,7 @@ const prisma = new PrismaClient({
 
 async function main() {
     const name = process.env.SEED_ADMIN_NAME ?? "Admin"
+    const username = process.env.SEED_ADMIN_USERNAME ?? "admin"
     const email = process.env.SEED_ADMIN_EMAIL ?? "admin@liveadmin.com"
     const password = process.env.SEED_ADMIN_PASSWORD ?? "admin123"
 
@@ -21,6 +22,7 @@ async function main() {
         update: {},
         create: {
             name,
+            username,
             email,
             passwordHash,
             role: Role.ADMIN,
@@ -28,7 +30,7 @@ async function main() {
         },
     })
 
-    console.log(`✅ Admin user ready: ${user.email}`)
+    console.log(`✅ Admin user ready: ${user.email} / @${user.username}`)
 }
 
 main()

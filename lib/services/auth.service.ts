@@ -1,3 +1,5 @@
+// lib/services/auth.service.ts
+
 import bcrypt from "bcryptjs"
 import { SignJWT } from "jose"
 import prisma from "@/lib/prisma"
@@ -8,6 +10,7 @@ const JWT_EXPIRY = "8h"
 export type SafeUser = {
     id: string
     name: string
+    username: string
     email: string
     role: string
 }
@@ -18,13 +21,21 @@ export type LoginResult = {
 }
 
 export async function loginUser(
-    email: string,
+    identifier: string,
     password: string
 ): Promise<LoginResult> {
-    const user = await prisma.user.findUnique({ where: { email } })
+    // Find user by email or username
+    const user = await prisma.user.findFirst({
+        where: {
+            OR: [
+                { email: identifier },
+                { username: identifier },
+            ],
+        },
+    })
 
     if (!user) {
-        throw new Error("Invalid email or password")
+        throw new Error("Invalid credentials")
     }
 
     if (!user.isActive) {
@@ -34,12 +45,13 @@ export async function loginUser(
     const passwordMatch = await bcrypt.compare(password, user.passwordHash)
 
     if (!passwordMatch) {
-        throw new Error("Invalid email or password")
+        throw new Error("Invalid credentials")
     }
 
     const token = await new SignJWT({
         sub: user.id,
         email: user.email,
+        username: user.username,
         role: user.role,
         name: user.name,
     })
@@ -53,6 +65,7 @@ export async function loginUser(
         user: {
             id: user.id,
             name: user.name,
+            username: user.username,
             email: user.email,
             role: user.role,
         },
