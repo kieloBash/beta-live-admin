@@ -2,13 +2,6 @@
 
 "use client"
 
-import { use } from "react"
-import Link from "next/link"
-import { useBuyer, useAssignTag, useRemoveTag } from "@/features/buyers"
-import { useBuyerTags } from "@/features/buyer-tags"
-import { BuyerForm } from "@/features/buyers/components/buyer-form"
-import { BuyerTagBadge } from "@/features/buyers/components/buyer-tag-badge"
-import { ChevronLeftIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
     Select,
@@ -17,7 +10,15 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select"
-import { useState } from "react"
+import { useBuyerTags } from "@/features/buyer-tags"
+import { useAssignTag, useBuyer, useRemoveTag } from "@/features/buyers"
+import { BuyerForm } from "@/features/buyers/components/buyer-form"
+import { BuyerTagBadge } from "@/features/buyers/components/buyer-tag-badge"
+import { useBuyerSales } from "@/features/sales"
+import { SaleCard } from "@/features/sales/components/sale-card"
+import { ChevronLeftIcon } from "lucide-react"
+import Link from "next/link"
+import { use, useState } from "react"
 
 type Props = {
     params: Promise<{ buyerId: string }>
@@ -27,6 +28,7 @@ export default function BuyerProfilePage({ params }: Props) {
     const { buyerId } = use(params)
     const { data: buyer, isLoading, error } = useBuyer(buyerId)
     const { data: allTags } = useBuyerTags()
+    const { data: sales, isLoading: loadingSales } = useBuyerSales(buyerId)
     const assignMutation = useAssignTag(buyerId)
     const removeMutation = useRemoveTag(buyerId)
     const [selectedTagId, setSelectedTagId] = useState("")
@@ -50,6 +52,16 @@ export default function BuyerProfilePage({ params }: Props) {
     const assignedTagIds = new Set(buyer.tagAssignments.map((a) => a.tag.id))
     const availableTags = allTags?.filter((t) => !assignedTagIds.has(t.id)) ?? []
 
+    const totalSpend = sales?.reduce(
+        (sum, s) => sum + Number(s.totalAmount),
+        0
+    ) ?? 0
+
+    const totalItems = sales?.reduce(
+        (sum, s) => sum + s.saleItems.length,
+        0
+    ) ?? 0
+
     function handleAssignTag() {
         if (!selectedTagId) return
         assignMutation.mutate(
@@ -59,7 +71,7 @@ export default function BuyerProfilePage({ params }: Props) {
     }
 
     return (
-        <div className="px-6 py-10 max-w-xl mx-auto">
+        <div className="px-6 py-10 max-w-2xl mx-auto">
 
             <Link
                 href="/admin/buyers"
@@ -70,10 +82,32 @@ export default function BuyerProfilePage({ params }: Props) {
             </Link>
 
             <div className="mb-8">
-                <h1 className="text-2xl font-semibold text-foreground font-heading">{buyer.name}</h1>
+                <h1 className="text-2xl font-semibold text-foreground font-heading">
+                    {buyer.name}
+                </h1>
                 <p className="text-xs text-muted-foreground mt-1">
                     Added {new Date(buyer.createdAt).toLocaleDateString("en-PH")}
                 </p>
+            </div>
+
+            {/* Stats */}
+            <div className="grid grid-cols-2 gap-3 mb-8">
+                <div className="border border-border p-4">
+                    <p className="text-xs uppercase tracking-widest text-muted-foreground font-heading">
+                        Total spend
+                    </p>
+                    <p className="text-2xl font-bold text-foreground font-heading mt-1">
+                        ₱{totalSpend.toLocaleString("en-PH")}
+                    </p>
+                </div>
+                <div className="border border-border p-4">
+                    <p className="text-xs uppercase tracking-widest text-muted-foreground font-heading">
+                        Items purchased
+                    </p>
+                    <p className="text-2xl font-bold text-foreground font-heading mt-1">
+                        {totalItems}
+                    </p>
+                </div>
             </div>
 
             {/* Edit name */}
@@ -130,18 +164,30 @@ export default function BuyerProfilePage({ params }: Props) {
 
             <div className="border-t border-border my-10" />
 
-            {/* Transaction history placeholder */}
+            {/* Transaction history */}
             <div className="mb-4">
                 <h2 className="text-base font-semibold text-foreground font-heading">
                     Transaction history
                 </h2>
                 <p className="text-sm text-muted-foreground mt-1">
-                    Full purchase history will be available once sales are recorded.
+                    All purchases by {buyer.name}.
                 </p>
             </div>
 
-            <div className="border border-border border-dashed px-6 py-10 text-center text-muted-foreground text-sm">
-                No transactions yet.
+            {loadingSales && (
+                <p className="text-sm text-muted-foreground">Loading transactions…</p>
+            )}
+
+            {sales?.length === 0 && (
+                <div className="border border-dashed border-border px-6 py-10 text-center text-sm text-muted-foreground">
+                    No transactions yet.
+                </div>
+            )}
+
+            <div className="space-y-2">
+                {sales?.map((sale) => (
+                    <SaleCard key={sale.id} sale={sale} />
+                ))}
             </div>
 
         </div>

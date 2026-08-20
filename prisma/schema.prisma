@@ -30,6 +30,26 @@ enum ShiftClaimStatus {
   COMPLETED
 }
 
+enum Platform {
+  SHOPEE
+  TIKTOK
+  FACEBOOK
+  OTHER
+}
+
+enum ItemStatus {
+  PENDING
+  COMPLETED
+  SOLD_CONFIRMED
+  JOYJOY
+  RETURNED_TO_SELLER
+}
+
+enum PaymentType {
+  COD
+  PREPAID
+}
+
 model User {
   id             String       @id @default(cuid())
   name           String
@@ -48,6 +68,7 @@ model Category {
   id          String       @id @default(cuid())
   name        String       @unique
   quickPrices QuickPrice[]
+  items       Item[]
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 }
@@ -61,18 +82,20 @@ model QuickPrice {
 }
 
 model BundlePrice {
-  id              String    @id @default(cuid())
-  componentPrices Decimal[] @db.Decimal(10, 2)
-  bundleTotal     Decimal   @db.Decimal(10, 2)
-  pfDiscount      Decimal   @db.Decimal(10, 2)
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  id              String          @id @default(cuid())
+  componentPrices Decimal[]       @db.Decimal(10, 2)
+  bundleTotal     Decimal         @db.Decimal(10, 2)
+  pfDiscount      Decimal         @db.Decimal(10, 2)
+  appliedBundles  AppliedBundle[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
 }
 
 model Buyer {
   id             String               @id @default(cuid())
   name           String
   tagAssignments BuyerTagAssignment[]
+  sales          Sale[]
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
 }
@@ -118,8 +141,76 @@ model ShiftClaim {
   status            ShiftClaimStatus @default(ACTIVE)
   shift             Shift            @relation(fields: [shiftId], references: [id], onDelete: Cascade)
   seller            User             @relation(fields: [sellerId], references: [id])
+  items             Item[]
+  sales             Sale[]
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
 
   @@unique([shiftId, sellerId])
+}
+
+model Item {
+  id           String     @id @default(cuid())
+  name         String
+  categoryId   String
+  category     Category   @relation(fields: [categoryId], references: [id])
+  platform     Platform
+  status       ItemStatus @default(PENDING)
+  photoUrl     String?
+  shiftClaimId String
+  shiftClaim   ShiftClaim @relation(fields: [shiftClaimId], references: [id])
+  saleItems    SaleItem[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model Sale {
+  id                 String          @id @default(cuid())
+  shiftClaimId       String
+  buyerId            String
+  totalAmount        Decimal         @default(0) @db.Decimal(10, 2)
+  freebieCount       Int             @default(0)
+  manualFreebieBonus Int             @default(0)
+  isVoided           Boolean         @default(false)
+  shiftClaim         ShiftClaim      @relation(fields: [shiftClaimId], references: [id])
+  buyer              Buyer           @relation(fields: [buyerId], references: [id])
+  saleItems          SaleItem[]
+  appliedBundles     AppliedBundle[]
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  @@unique([shiftClaimId, buyerId])
+}
+
+model SaleItem {
+  id                String             @id @default(cuid())
+  saleId            String
+  itemId            String             @unique
+  priceAtSale       Decimal            @db.Decimal(10, 2)
+  paymentType       PaymentType        @default(COD)
+  discountAmount    Decimal            @default(0) @db.Decimal(10, 2)
+  sale              Sale               @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  item              Item               @relation(fields: [itemId], references: [id])
+  appliedBundleItem AppliedBundleItem?
+  createdAt         DateTime           @default(now())
+}
+
+model AppliedBundle {
+  id            String              @id @default(cuid())
+  saleId        String
+  bundlePriceId String
+  bundleTotal   Decimal             @db.Decimal(10, 2)
+  pfDiscount    Decimal             @default(0) @db.Decimal(10, 2)
+  sale          Sale                @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  bundlePrice   BundlePrice         @relation(fields: [bundlePriceId], references: [id])
+  items         AppliedBundleItem[]
+  createdAt     DateTime            @default(now())
+}
+
+model AppliedBundleItem {
+  id              String        @id @default(cuid())
+  appliedBundleId String
+  saleItemId      String        @unique
+  appliedBundle   AppliedBundle @relation(fields: [appliedBundleId], references: [id], onDelete: Cascade)
+  saleItem        SaleItem      @relation(fields: [saleItemId], references: [id], onDelete: Cascade)
 }

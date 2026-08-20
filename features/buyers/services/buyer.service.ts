@@ -1,8 +1,8 @@
 // features/buyers/services/buyer.service.ts
 
-import prisma from "@/lib/prisma"
 import type { CreateBuyerInput, UpdateBuyerInput } from "@/features/buyers/schemas/buyers.schema"
 import type { SimilarBuyer } from "@/features/buyers/types/buyers.types"
+import prisma from "@/lib/prisma"
 
 const BUYER_SELECT = {
     id: true,
@@ -46,9 +46,9 @@ export async function searchBuyers(search?: string) {
 
     // Use pg_trgm similarity for fuzzy matching
     const results = await prisma.$queryRaw<
-        Array<{ id: string; name: string; created_at: Date; updated_at: Date; similarity: number }>
+        Array<{ id: string; name: string; createdAt: Date; updatedAt: Date; similarity: number }>
     >`
-    SELECT id, name, created_at, updated_at,
+    SELECT id, name, "createdAt", "updatedAt",
            similarity(name, ${search}) AS similarity
     FROM "Buyer"
     WHERE similarity(name, ${search}) > 0.1
@@ -60,8 +60,8 @@ export async function searchBuyers(search?: string) {
     return results.map((r) => ({
         id: r.id,
         name: r.name,
-        createdAt: r.created_at,
-        updatedAt: r.updated_at,
+        createdAt: r.createdAt,
+        updatedAt: r.updatedAt,
         similarity: r.similarity,
         tagAssignments: [] as { id: string; tag: { id: string; name: string; createdAt: Date } }[],
     }))
