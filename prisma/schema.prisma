@@ -13,16 +13,35 @@ enum Role {
   ASSISTANT_OWNER
 }
 
+enum ShiftType {
+  MORNING
+  AFTERNOON
+  EVENING
+}
+
+enum ShiftStatus {
+  OPEN
+  ACTIVE
+  COMPLETED
+}
+
+enum ShiftClaimStatus {
+  ACTIVE
+  COMPLETED
+}
+
 model User {
-  id           String   @id @default(cuid())
-  name         String
-  username     String   @unique
-  email        String   @unique
-  passwordHash String
-  role         Role     @default(SELLER)
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id             String       @id @default(cuid())
+  name           String
+  username       String       @unique
+  email          String       @unique
+  passwordHash   String
+  role           Role         @default(SELLER)
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  assignedShifts Shift[]      @relation("AssignedSeller")
+  shiftClaims    ShiftClaim[]
 }
 
 model Category {
@@ -74,4 +93,33 @@ model BuyerTagAssignment {
   createdAt DateTime @default(now())
 
   @@unique([buyerId, tagId])
+}
+
+model Shift {
+  id               String       @id @default(cuid())
+  date             DateTime     @db.Date
+  shiftType        ShiftType
+  status           ShiftStatus  @default(OPEN)
+  assignedSellerId String?
+  assignedSeller   User?        @relation("AssignedSeller", fields: [assignedSellerId], references: [id])
+  claims           ShiftClaim[]
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@unique([date, shiftType])
+}
+
+model ShiftClaim {
+  id                String           @id @default(cuid())
+  shiftId           String
+  sellerId          String
+  isBackup          Boolean          @default(false)
+  alertAcknowledged Boolean          @default(false)
+  status            ShiftClaimStatus @default(ACTIVE)
+  shift             Shift            @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  seller            User             @relation(fields: [sellerId], references: [id])
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@unique([shiftId, sellerId])
 }
