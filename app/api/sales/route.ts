@@ -12,12 +12,15 @@ export async function GET(request: NextRequest) {
 
         const shiftClaimId = searchParams.get("shiftClaimId") ?? undefined
         const buyerId = searchParams.get("buyerId") ?? undefined
+        const dateFrom = searchParams.get("dateFrom") ?? undefined
+        const dateTo = searchParams.get("dateTo") ?? undefined
+        const itemStatus = searchParams.get("itemStatus") ?? undefined
         const sellerId =
             payload.role === Role.SELLER
                 ? payload.sub
                 : searchParams.get("sellerId") ?? undefined
 
-        const sales = await getSales({ shiftClaimId, sellerId, buyerId })
+        const sales = await getSales({ shiftClaimId, sellerId, buyerId, dateFrom, dateTo, itemStatus })
         return NextResponse.json({ data: sales }, { status: 200 })
     } catch (error) {
         if (error instanceof NextResponse) return error

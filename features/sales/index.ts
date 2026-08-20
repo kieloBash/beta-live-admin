@@ -8,8 +8,12 @@ export type { UpdateSaleInput } from "./schemas/sales.schema"
 export type { SaleRow, AppliedBundleRow } from "./types/sales.types"
 
 // Client services
+export type { SaleParams, SalesSummary, TopSeller } from "./services/sales.service"
 export {
     getSales,
+    getSalesSummary,
+    getTopSellers,
+    exportSalesCSV,
     getSale,
     updateSale,
     voidSale,
@@ -19,6 +23,9 @@ export {
 // Hooks
 export {
     useSales,
+    useSalesSummary,
+    useTopSellers,
+    useExportSalesCSV,
     useSale,
     useBuyerSales,
     useUpdateSale,
