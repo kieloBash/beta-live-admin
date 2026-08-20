@@ -49,3 +49,29 @@ model BundlePrice {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 }
+
+model Buyer {
+  id             String               @id @default(cuid())
+  name           String
+  tagAssignments BuyerTagAssignment[]
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+}
+
+model BuyerTag {
+  id          String               @id @default(cuid())
+  name        String               @unique
+  assignments BuyerTagAssignment[]
+  createdAt   DateTime             @default(now())
+}
+
+model BuyerTagAssignment {
+  id        String   @id @default(cuid())
+  buyerId   String
+  tagId     String
+  buyer     Buyer    @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  tag       BuyerTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([buyerId, tagId])
+}
