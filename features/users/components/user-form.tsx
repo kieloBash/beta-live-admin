@@ -211,6 +211,38 @@ export function UserForm(props: Props) {
                 />
             )}
 
+            {isEdit && (
+                <Controller
+                    name={"commissionRate" as keyof UpdateUserInput}
+                    control={form.control}
+                    render={({ field, fieldState }) => (
+                        <Field data-invalid={fieldState.invalid}>
+                            <FieldLabel htmlFor="commissionRate">Commission rate</FieldLabel>
+                            <p className="text-xs text-muted-foreground mb-1.5">
+                                Enter as a decimal (e.g. 0.05 = 5%). Leave blank for no commission.
+                            </p>
+                            <Input
+                                {...field}
+                                id="commissionRate"
+                                type="number"
+                                min={0}
+                                max={1}
+                                step={0.01}
+                                placeholder="e.g. 0.05"
+                                aria-invalid={fieldState.invalid}
+                                disabled={isPending}
+                                value={field.value === null || field.value === undefined ? "" : String(field.value)}
+                                onChange={(e) => {
+                                    const val = e.target.value
+                                    field.onChange(val === "" ? null : parseFloat(val))
+                                }}
+                            />
+                            {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                        </Field>
+                    )}
+                />
+            )}
+
             <div className="flex gap-2 pt-2">
                 <Button type="submit" disabled={isPending}>
                     {isPending

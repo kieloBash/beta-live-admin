@@ -12,6 +12,7 @@ import {
     assignTag,
     removeTag,
 } from "@/features/buyers"
+import { blockBuyer, unblockBuyer } from "@/features/buyers/services/buyers.service"
 import type { CreateBuyerInput, UpdateBuyerInput, AssignTagInput } from "@/features/buyers"
 
 const QUERY_KEY = "buyers"
@@ -85,6 +86,18 @@ export function useRemoveTag(buyerId: string) {
     const queryClient = useQueryClient()
     return useMutation({
         mutationFn: (tagId: string) => removeTag(buyerId, tagId),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: [QUERY_KEY, buyerId] })
+            queryClient.invalidateQueries({ queryKey: [QUERY_KEY] })
+        },
+    })
+}
+
+export function useBlockBuyer(buyerId: string) {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationFn: (action: "block" | "unblock") =>
+            action === "block" ? blockBuyer(buyerId) : unblockBuyer(buyerId),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: [QUERY_KEY, buyerId] })
             queryClient.invalidateQueries({ queryKey: [QUERY_KEY] })

@@ -17,6 +17,9 @@ const DEFAULTS: SettingsMap = {
     daily_email_recipients: "",
     daily_email_time: "23:59",
     copy_message_template: `Hi [buyer]! 🛍️\n\nHere's your order summary:\n[items_detailed]\n\nTotal: [total]\nFreebies: [freebies]\nPayment: [payment]\nPlatform: [platform]\n\nThank you for your purchase! 💕`,
+    aging_alert_days: 3,
+    auto_tag_enabled: true,
+    auto_tag_purchase_threshold: 5,
 }
 
 export async function getSettings(): Promise<SettingsMap> {
@@ -38,12 +41,14 @@ export async function getSettings(): Promise<SettingsMap> {
         daily_email_recipients: map.daily_email_recipients ?? DEFAULTS.daily_email_recipients,
         daily_email_time: map.daily_email_time ?? DEFAULTS.daily_email_time,
         copy_message_template: map.copy_message_template ?? DEFAULTS.copy_message_template,
+        aging_alert_days: parseInt(map.aging_alert_days ?? String(DEFAULTS.aging_alert_days)),
+        auto_tag_enabled: map.auto_tag_enabled !== "false",
+        auto_tag_purchase_threshold: parseInt(map.auto_tag_purchase_threshold ?? String(DEFAULTS.auto_tag_purchase_threshold)),
     }
 }
 
 export async function updateSettings(input: UpdateSettingsInput): Promise<SettingsMap> {
     const entries = Object.entries(input).filter(([, v]) => v !== undefined) as [string, unknown][]
-
     for (const [key, value] of entries) {
         await prisma.setting.upsert({
             where: { key },
@@ -51,7 +56,6 @@ export async function updateSettings(input: UpdateSettingsInput): Promise<Settin
             create: { key, value: String(value) },
         })
     }
-
     return getSettings()
 }
 

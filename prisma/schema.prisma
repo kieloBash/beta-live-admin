@@ -50,6 +50,12 @@ enum PaymentType {
   PREPAID
 }
 
+enum ExpenseType {
+  PLATFORM_FEE
+  SHIPPING
+  OTHER
+}
+
 model User {
   id             String       @id @default(cuid())
   name           String
@@ -58,6 +64,7 @@ model User {
   passwordHash   String
   role           Role         @default(SELLER)
   isActive       Boolean      @default(true)
+  commissionRate Decimal?     @db.Decimal(5, 4)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   assignedShifts Shift[]      @relation("AssignedSeller")
@@ -94,6 +101,7 @@ model BundlePrice {
 model Buyer {
   id             String               @id @default(cuid())
   name           String
+  isBlocked      Boolean              @default(false)
   tagAssignments BuyerTagAssignment[]
   sales          Sale[]
   createdAt      DateTime             @default(now())
@@ -157,6 +165,7 @@ model Item {
   platform     Platform
   status       ItemStatus @default(PENDING)
   photoUrl     String?
+  notes        String?
   shiftClaimId String
   shiftClaim   ShiftClaim @relation(fields: [shiftClaimId], references: [id])
   saleItems    SaleItem[]
@@ -171,11 +180,14 @@ model Sale {
   totalAmount        Decimal         @default(0) @db.Decimal(10, 2)
   freebieCount       Int             @default(0)
   manualFreebieBonus Int             @default(0)
+  commissionRate     Decimal?        @db.Decimal(5, 4)
+  commissionAmount   Decimal?        @db.Decimal(10, 2)
   isVoided           Boolean         @default(false)
   shiftClaim         ShiftClaim      @relation(fields: [shiftClaimId], references: [id])
   buyer              Buyer           @relation(fields: [buyerId], references: [id])
   saleItems          SaleItem[]
   appliedBundles     AppliedBundle[]
+  expenses           SaleExpense[]
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
 
@@ -213,6 +225,17 @@ model AppliedBundleItem {
   saleItemId      String        @unique
   appliedBundle   AppliedBundle @relation(fields: [appliedBundleId], references: [id], onDelete: Cascade)
   saleItem        SaleItem      @relation(fields: [saleItemId], references: [id], onDelete: Cascade)
+}
+
+model SaleExpense {
+  id        String      @id @default(cuid())
+  saleId    String
+  type      ExpenseType
+  amount    Decimal     @db.Decimal(10, 2)
+  note      String?
+  sale      Sale        @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
 }
 
 model Setting {

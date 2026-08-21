@@ -52,6 +52,9 @@ export default function AdminSettingsPage() {
     const [dailyEmailRecipients, setDailyEmailRecipients] = useState("")
     const [dailyEmailTime, setDailyEmailTime] = useState("23:59")
     const [copyTemplate, setCopyTemplate] = useState("")
+    const [agingAlertDays, setAgingAlertDays] = useState(3)
+    const [autoTagEnabled, setAutoTagEnabled] = useState(true)
+    const [autoTagThreshold, setAutoTagThreshold] = useState(5)
 
     // Sync from server
     useEffect(() => {
@@ -69,6 +72,9 @@ export default function AdminSettingsPage() {
         setDailyEmailRecipients(settings.daily_email_recipients)
         setDailyEmailTime(settings.daily_email_time)
         setCopyTemplate(settings.copy_message_template)
+        setAgingAlertDays(settings.aging_alert_days)
+        setAutoTagEnabled(settings.auto_tag_enabled)
+        setAutoTagThreshold(settings.auto_tag_purchase_threshold)
     }, [settings])
 
     function getErrorMessage(error: unknown): string | null {
@@ -284,6 +290,78 @@ export default function AdminSettingsPage() {
                     </Field>
                     <Button
                         onClick={() => handleSave({ buyer_similarity_threshold: similarityThreshold })}
+                        disabled={mutation.isPending}
+                    >
+                        Save
+                    </Button>
+                </div>
+            </section>
+
+            {/* ── Aging Alert ───────────────────────────────────────────────────── */}
+            <section className="border-b border-border pb-10">
+                <SectionHeader
+                    title="Aging alert threshold"
+                    description="Flag items in 'Completed' status that have been waiting for reconciliation longer than this many days."
+                />
+                <div className="flex items-end gap-3">
+                    <Field className="max-w-xs">
+                        <FieldLabel htmlFor="aging-days">Days before alert</FieldLabel>
+                        <Input
+                            id="aging-days"
+                            type="number"
+                            min={1}
+                            value={agingAlertDays}
+                            onChange={(e) => setAgingAlertDays(parseInt(e.target.value) || 3)}
+                        />
+                    </Field>
+                    <Button
+                        onClick={() => handleSave({ aging_alert_days: agingAlertDays })}
+                        disabled={mutation.isPending}
+                    >
+                        Save
+                    </Button>
+                </div>
+            </section>
+
+            {/* ── Auto-tagging ──────────────────────────────────────────────────── */}
+            <section className="border-b border-border pb-10">
+                <SectionHeader
+                    title="Frequent buyer auto-tagging"
+                    description="Automatically assign the 'Frequent Buyer' tag when a buyer crosses the purchase count threshold."
+                />
+                <div className="space-y-4">
+                    <Field orientation="horizontal">
+                        <div className="flex-1">
+                            <FieldLabel htmlFor="auto-tag-toggle">Enable auto-tagging</FieldLabel>
+                        </div>
+                        <Switch
+                            id="auto-tag-toggle"
+                            checked={autoTagEnabled}
+                            onCheckedChange={setAutoTagEnabled}
+                        />
+                    </Field>
+
+                    {autoTagEnabled && (
+                        <Field className="max-w-xs">
+                            <FieldLabel htmlFor="auto-tag-threshold">Purchase count threshold</FieldLabel>
+                            <FieldDescription>
+                                Tag buyer as Frequent Buyer after X completed sales
+                            </FieldDescription>
+                            <Input
+                                id="auto-tag-threshold"
+                                type="number"
+                                min={1}
+                                value={autoTagThreshold}
+                                onChange={(e) => setAutoTagThreshold(parseInt(e.target.value) || 5)}
+                            />
+                        </Field>
+                    )}
+
+                    <Button
+                        onClick={() => handleSave({
+                            auto_tag_enabled: autoTagEnabled,
+                            auto_tag_purchase_threshold: autoTagThreshold,
+                        })}
                         disabled={mutation.isPending}
                     >
                         Save

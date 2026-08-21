@@ -54,3 +54,13 @@ export async function removeTag(
 ): Promise<void> {
     await api.delete(`/buyers/${buyerId}/tags/${tagId}`)
 }
+
+export async function blockBuyer(id: string): Promise<BuyerWithTags> {
+    const { data } = await api.patch<{ data: BuyerWithTags }>(`/buyers/${id}/block`, { action: "block" })
+    return data.data
+}
+
+export async function unblockBuyer(id: string): Promise<BuyerWithTags> {
+    const { data } = await api.patch<{ data: BuyerWithTags }>(`/buyers/${id}/block`, { action: "unblock" })
+    return data.data
+}

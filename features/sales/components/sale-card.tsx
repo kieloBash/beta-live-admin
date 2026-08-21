@@ -7,6 +7,7 @@ import type { SaleRow } from "@/features/sales"
 import { FreebieCounter } from "./freebie-counter"
 import { VoidSaleDialog } from "./void-sale-dialog"
 import { CopyMessageButton } from "./copy-message-button"
+import { ExpenseSection } from "@/features/expenses/components/expense-section"
 import { ItemStatusBadge } from "@/features/items/components/item-status-badge"
 import { Button } from "@/components/ui/button"
 import { ChevronDownIcon, ChevronUpIcon, Trash2Icon } from "lucide-react"
@@ -158,6 +159,9 @@ export function SaleCard({ sale, showVoid }: Props) {
                     <div className="px-4 py-2 border-t border-border">
                         <FreebieCounter sale={sale} />
                     </div>
+
+                    {/* Expenses */}
+                    <ExpenseSection saleId={sale.id} totalAmount={Number(sale.totalAmount)} />
                 </div>
             )}
 

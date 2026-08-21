@@ -2,7 +2,14 @@
 
 "use client"
 
+import { useState } from "react"
+import { useItems } from "@/features/items"
+import { useUsers } from "@/features/users"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useAgingCount } from "@/features/reports/hooks/use-reports"
+import { ReconciliationTable } from "@/features/items/components/reconciliation-table"
 import { Input } from "@/components/ui/input"
+import { AlertTriangleIcon } from "lucide-react"
 import {
     Select,
     SelectContent,
@@ -10,11 +17,6 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select"
-import { useItems } from "@/features/items"
-import { ReconciliationTable } from "@/features/items/components/reconciliation-table"
-import { useUsers } from "@/features/users"
-import { useDebouncedValue } from "@/hooks/use-debounced-value"
-import { useState } from "react"
 
 const STATUS_OPTIONS = [
     { value: "all", label: "All statuses" },
@@ -36,6 +38,8 @@ export default function AdminItemsPage() {
     const { data: users } = useUsers()
     const sellers = users?.filter((u) => u.role === "SELLER") ?? []
 
+    const { data: agingCount } = useAgingCount()
+
     const { data: items, isLoading } = useItems({
         status: statusFilter === "all" ? undefined : statusFilter,
         sellerId: sellerFilter === "all" ? undefined : sellerFilter,
@@ -54,6 +58,16 @@ export default function AdminItemsPage() {
                     Review and confirm item statuses against platform orders.
                 </p>
             </div>
+
+            {/* Aging alert */}
+            {agingCount && agingCount > 0 ? (
+                <div className="flex items-center gap-3 px-4 py-3 border border-orange-200 bg-orange-50 text-orange-800 text-sm mb-4">
+                    <AlertTriangleIcon className="w-4 h-4 shrink-0" />
+                    <span>
+                        {agingCount} item{agingCount !== 1 ? "s have" : " has"} been waiting for reconciliation too long. Consider filtering by "Completed" to address them.
+                    </span>
+                </div>
+            ) : null}
 
             {/* Filters */}
             <div className="flex flex-wrap gap-3 mb-4">

@@ -57,6 +57,7 @@ async function main() {
             passwordHash: sellerHash,
             role: Role.SELLER,
             isActive: true,
+            commissionRate: 0.05, // 5%
         },
     })
     console.log(`✅ Seller 1: ${seller1.email}`)
@@ -71,6 +72,7 @@ async function main() {
             passwordHash: sellerHash,
             role: Role.SELLER,
             isActive: true,
+            commissionRate: 0.05,
         },
     })
     console.log(`✅ Seller 2: ${seller2.email}`)
@@ -85,6 +87,7 @@ async function main() {
             passwordHash: sellerHash,
             role: Role.SELLER,
             isActive: true,
+            commissionRate: 0.04, // 4%
         },
     })
     console.log(`✅ Seller 3: ${seller3.email}`)
@@ -180,6 +183,13 @@ async function main() {
     console.log("\n⚙️  Seeding settings...")
 
     const defaultSettings = [
+        // Aging alerts
+        { key: "aging_alert_days", value: "3" },
+
+        // Auto-tagging
+        { key: "auto_tag_enabled", value: "true" },
+        { key: "auto_tag_purchase_threshold", value: "5" },
+
         // Freebie formula
         { key: "freebie_threshold", value: "800" },
 

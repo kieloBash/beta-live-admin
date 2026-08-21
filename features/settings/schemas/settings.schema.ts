@@ -16,6 +16,9 @@ export const updateSettingsSchema = z.object({
     daily_email_recipients: z.string().optional(),
     daily_email_time: z.string().optional(),
     copy_message_template: z.string().optional(),
+    aging_alert_days: z.number().int().min(1).optional(),
+    auto_tag_enabled: z.boolean().optional(),
+    auto_tag_purchase_threshold: z.number().int().min(1).optional(),
 })
 
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>
@@ -34,4 +37,7 @@ export type SettingsMap = {
     daily_email_recipients: string
     daily_email_time: string
     copy_message_template: string
+    aging_alert_days: number
+    auto_tag_enabled: boolean
+    auto_tag_purchase_threshold: number
 }

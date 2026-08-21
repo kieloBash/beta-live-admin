@@ -7,5 +7,6 @@ export type UserRow = {
     email: string
     role: "ADMIN" | "SELLER" | "ASSISTANT_OWNER"
     isActive: boolean
+    commissionRate: string | null
     createdAt: string
 }

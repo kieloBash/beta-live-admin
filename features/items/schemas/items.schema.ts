@@ -10,6 +10,7 @@ export const addItemSchema = z.object({
     platform: z.enum(["SHOPEE", "TIKTOK", "FACEBOOK", "OTHER"]),
     paymentType: z.enum(["COD", "PREPAID"]),
     discountAmount: z.number().min(0),
+    notes: z.string().optional(),
     buyerId: z.string().min(1, "Buyer is required"),
     shiftClaimId: z.string().min(1, "Shift claim is required"),
 })

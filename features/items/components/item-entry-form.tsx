@@ -2,9 +2,18 @@
 
 "use client"
 
+import { useState } from "react"
+import { Controller, useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import axios from "axios"
+import { addItemSchema, useAddItem } from "@/features/items"
+import { useCategories } from "@/features/categories"
+import { BuyerSearchInput } from "@/features/buyers/components/buyer-search-input"
+import type { AddItemInput } from "@/features/items"
+import type { BuyerWithTags } from "@/features/buyers"
 import { Button } from "@/components/ui/button"
-import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Field, FieldLabel, FieldError } from "@/components/ui/field"
 import {
     Select,
     SelectContent,
@@ -12,15 +21,6 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select"
-import type { BuyerWithTags } from "@/features/buyers"
-import { BuyerSearchInput } from "@/features/buyers/components/buyer-search-input"
-import { useCategories } from "@/features/categories"
-import type { AddItemInput } from "@/features/items"
-import { addItemSchema, useAddItem } from "@/features/items"
-import { zodResolver } from "@hookform/resolvers/zod"
-import axios from "axios"
-import { useState } from "react"
-import { Controller, useForm } from "react-hook-form"
 
 const PLATFORMS = [
     { value: "SHOPEE", label: "Shopee" },
@@ -109,19 +109,26 @@ export function ItemEntryForm({ shiftClaimId, onSuccess }: Props) {
             <Field>
                 <FieldLabel>Buyer</FieldLabel>
                 {selectedBuyer ? (
-                    <div className="flex items-center justify-between px-3 py-2 border border-border bg-muted/30">
-                        <span className="text-sm font-medium">{selectedBuyer.name}</span>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                                setSelectedBuyer(null)
-                                form.setValue("buyerId", "")
-                            }}
-                        >
-                            Change
-                        </Button>
+                    <div className="space-y-1">
+                        <div className="flex items-center justify-between px-3 py-2 border border-border bg-muted/30">
+                            <span className="text-sm font-medium">{selectedBuyer.name}</span>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                    setSelectedBuyer(null)
+                                    form.setValue("buyerId", "")
+                                }}
+                            >
+                                Change
+                            </Button>
+                        </div>
+                        {selectedBuyer.isBlocked && (
+                            <div className="px-3 py-2 bg-destructive/10 border border-destructive/20 text-destructive text-xs">
+                                ⚠️ This buyer is blocked. Proceed with caution.
+                            </div>
+                        )}
                     </div>
                 ) : (
                     <BuyerSearchInput
@@ -289,6 +296,23 @@ export function ItemEntryForm({ shiftClaimId, onSuccess }: Props) {
                     )}
                 />
             )}
+
+            {/* Notes */}
+            <Controller
+                name="notes"
+                control={form.control}
+                render={({ field }) => (
+                    <Field>
+                        <FieldLabel htmlFor={field.name}>Notes (optional)</FieldLabel>
+                        <Input
+                            {...field}
+                            id={field.name}
+                            placeholder="e.g. buyer said will pay tomorrow"
+                            disabled={mutation.isPending}
+                        />
+                    </Field>
+                )}
+            />
 
             {/* Photo placeholder */}
             <Button

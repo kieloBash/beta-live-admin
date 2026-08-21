@@ -9,26 +9,16 @@ import {
     LayoutDashboardIcon,
     LogOutIcon,
     RadioIcon,
+    TrophyIcon,
 } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 
 const NAV_ITEMS = [
-    {
-        label: "Dashboard",
-        href: "/seller/dashboard",
-        icon: LayoutDashboardIcon,
-    },
-    {
-        label: "Live",
-        href: "/seller/live",
-        icon: RadioIcon,
-    },
-    {
-        label: "Shifts",
-        href: "/seller/shifts",
-        icon: ClipboardListIcon,
-    },
+    { label: "Dashboard", href: "/seller/dashboard", icon: LayoutDashboardIcon },
+    { label: "Live", href: "/seller/live", icon: RadioIcon },
+    { label: "Shifts", href: "/seller/shifts", icon: ClipboardListIcon },
+    { label: "Leaderboard", href: "/seller/leaderboard", icon: TrophyIcon },
 ]
 
 export default function SellerLayout({

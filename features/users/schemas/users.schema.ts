@@ -36,6 +36,7 @@ export const updateUserSchema = z.object({
         .email("Enter a valid email address"),
     role: z.enum(["ADMIN", "SELLER", "ASSISTANT_OWNER"]),
     isActive: z.boolean(),
+    commissionRate: z.number().min(0).max(1).nullable().optional(),
 })
 
 export const changePasswordSchema = z

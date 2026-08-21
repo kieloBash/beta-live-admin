@@ -2,7 +2,7 @@
 
 import bcrypt from "bcryptjs"
 import prisma from "@/lib/prisma"
-import type { CreateUserInput, UpdateUserInput } from "@/features/users"
+import type { CreateUserInput, UpdateUserInput } from "@/features/users/schemas/users.schema"
 
 const USER_SELECT = {
     id: true,
@@ -11,6 +11,7 @@ const USER_SELECT = {
     email: true,
     role: true,
     isActive: true,
+    commissionRate: true,
     createdAt: true,
 } as const
 
@@ -79,6 +80,9 @@ export async function updateUser(id: string, input: UpdateUserInput) {
             email: input.email,
             role: input.role,
             isActive: input.isActive,
+            ...(input.commissionRate !== undefined && {
+                commissionRate: input.commissionRate,
+            }),
         },
         select: USER_SELECT,
     })

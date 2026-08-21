@@ -5,6 +5,7 @@ import type { BuyerTagRow } from "@/features/buyer-tags"
 export type BuyerRow = {
     id: string
     name: string
+    isBlocked: boolean
     createdAt: string
     updatedAt: string
 }

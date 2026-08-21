@@ -1,12 +1,13 @@
 // features/buyers/services/buyer.service.ts
 
+import prisma from "@/lib/prisma"
 import type { CreateBuyerInput, UpdateBuyerInput } from "@/features/buyers/schemas/buyers.schema"
 import type { SimilarBuyer } from "@/features/buyers/types/buyers.types"
-import prisma from "@/lib/prisma"
 
 const BUYER_SELECT = {
     id: true,
     name: true,
+    isBlocked: true,
     createdAt: true,
     updatedAt: true,
 } as const
@@ -14,6 +15,7 @@ const BUYER_SELECT = {
 const BUYER_WITH_TAGS_SELECT = {
     id: true,
     name: true,
+    isBlocked: true,
     createdAt: true,
     updatedAt: true,
     tagAssignments: {
@@ -46,9 +48,9 @@ export async function searchBuyers(search?: string) {
 
     // Use pg_trgm similarity for fuzzy matching
     const results = await prisma.$queryRaw<
-        Array<{ id: string; name: string; createdAt: Date; updatedAt: Date; similarity: number }>
+        Array<{ id: string; name: string; createdAt: Date; updatedAt: Date; similarity: number; isBlocked: boolean }>
     >`
-    SELECT id, name, "createdAt", "updatedAt",
+    SELECT id, name, "createdAt", "updatedAt", "isBlocked",
            similarity(name, ${search}) AS similarity
     FROM "Buyer"
     WHERE similarity(name, ${search}) > 0.1
@@ -63,6 +65,7 @@ export async function searchBuyers(search?: string) {
         createdAt: r.createdAt,
         updatedAt: r.updatedAt,
         similarity: r.similarity,
+        isBlocked: r.isBlocked,
         tagAssignments: [] as { id: string; tag: { id: string; name: string; createdAt: Date } }[],
     }))
 }
@@ -148,5 +151,27 @@ export async function removeTag(buyerId: string, tagId: string) {
 
     await prisma.buyerTagAssignment.delete({
         where: { buyerId_tagId: { buyerId, tagId } },
+    })
+}
+
+export async function blockBuyer(id: string) {
+    const existing = await prisma.buyer.findUnique({ where: { id } })
+    if (!existing) throw new Error("Buyer not found")
+
+    return prisma.buyer.update({
+        where: { id },
+        data: { isBlocked: true },
+        select: BUYER_WITH_TAGS_SELECT,
+    })
+}
+
+export async function unblockBuyer(id: string) {
+    const existing = await prisma.buyer.findUnique({ where: { id } })
+    if (!existing) throw new Error("Buyer not found")
+
+    return prisma.buyer.update({
+        where: { id },
+        data: { isBlocked: false },
+        select: BUYER_WITH_TAGS_SELECT,
     })
 }

@@ -25,6 +25,8 @@ export {
     updateBuyer,
     assignTag,
     removeTag,
+    blockBuyer,
+    unblockBuyer,
 } from "./services/buyers.service"
 
 // Hooks
@@ -37,6 +39,7 @@ export {
     useUpdateBuyer,
     useAssignTag,
     useRemoveTag,
+    useBlockBuyer,
 } from "./hooks/use-buyers"
 
 // Note: buyer.service.ts (Prisma/server-side) is NOT exported here.

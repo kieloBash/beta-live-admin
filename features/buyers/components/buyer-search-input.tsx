@@ -2,12 +2,14 @@
 
 "use client"
 
-import { useState, useRef, useEffect } from "react"
-import { useSearchBuyers, useSimilarBuyers, useCreateBuyer } from "@/features/buyers"
-import type { BuyerWithTags, SimilarBuyer } from "@/features/buyers"
-import { DuplicateWarningDialog } from "./duplicate-warning-dialog"
 import { Input } from "@/components/ui/input"
-import { PlusIcon } from "lucide-react"
+import type { BuyerWithTags, SimilarBuyer } from "@/features/buyers"
+import { useCreateBuyer, useSearchBuyers } from "@/features/buyers"
+import { findSimilarBuyers } from "@/features/buyers/services/buyers.service"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { PlusIcon, ShieldOffIcon } from "lucide-react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { DuplicateWarningDialog } from "./duplicate-warning-dialog"
 
 type Props = {
     onSelect: (buyer: BuyerWithTags) => void
@@ -24,10 +26,14 @@ export function BuyerSearchInput({
     const [open, setOpen] = useState(false)
     const [showDuplicateWarning, setShowDuplicateWarning] = useState(false)
     const [pendingName, setPendingName] = useState("")
+    const [similarBuyers, setSimilarBuyers] = useState<SimilarBuyer[]>([])
+    const [isCheckingSimilarity, setIsCheckingSimilarity] = useState(false)
     const containerRef = useRef<HTMLDivElement>(null)
 
-    const { data: results, isFetching } = useSearchBuyers(query)
-    const { data: similarBuyers = [] } = useSimilarBuyers(pendingName)
+    // Debounce the search query — only search after user stops typing
+    const debouncedQuery = useDebouncedValue(query, 350)
+
+    const { data: results, isFetching } = useSearchBuyers(debouncedQuery)
     const createMutation = useCreateBuyer()
 
     // Close dropdown on outside click
@@ -47,25 +53,36 @@ export function BuyerSearchInput({
         onSelect(buyer)
     }
 
-    function handleCreateNew() {
-        const name = query.trim()
-        if (!name) return
-        setPendingName(name)
+    // Only show create option when debounced query matches current query
+    // (i.e. user has stopped typing) and there's no exact match
+    const showCreateOption =
+        debouncedQuery.trim().length >= 2 &&
+        debouncedQuery === query &&
+        !isFetching &&
+        !results?.some((r) => r.name.toLowerCase() === debouncedQuery.trim().toLowerCase())
 
-        // Check for similar buyers first
-        if (similarBuyers.length > 0) {
-            setShowDuplicateWarning(true)
-        } else {
+    const handleCreateNew = useCallback(async () => {
+        const name = debouncedQuery.trim()
+        if (!name || name.length < 2) return
+
+        setIsCheckingSimilarity(true)
+        try {
+            const similar = await findSimilarBuyers(name)
+            setSimilarBuyers(similar)
+
+            if (similar.length > 0) {
+                setPendingName(name)
+                setShowDuplicateWarning(true)
+            } else {
+                // No similar buyers — create immediately
+                confirmCreate(name)
+            }
+        } catch {
             confirmCreate(name)
+        } finally {
+            setIsCheckingSimilarity(false)
         }
-    }
-
-    function handleInputKeyDown(e: React.KeyboardEvent) {
-        if (e.key === "Enter" && query.trim() && (!results || results.length === 0)) {
-            e.preventDefault()
-            handleCreateNew()
-        }
-    }
+    }, [debouncedQuery])
 
     function confirmCreate(name: string) {
         createMutation.mutate(
@@ -76,6 +93,7 @@ export function BuyerSearchInput({
                     setOpen(false)
                     setShowDuplicateWarning(false)
                     setPendingName("")
+                    setSimilarBuyers([])
                     onSelect(buyer as unknown as BuyerWithTags)
                 },
             }
@@ -86,16 +104,37 @@ export function BuyerSearchInput({
         setShowDuplicateWarning(false)
         setQuery("")
         setOpen(false)
-        // Fetch full buyer with tags — use result from search if available
+        setSimilarBuyers([])
+        // Find full buyer from search results if available
         const found = results?.find((r) => r.id === buyer.id)
         if (found) {
             onSelect(found)
+        } else {
+            // Fallback: treat as a partial BuyerWithTags
+            onSelect({
+                id: buyer.id,
+                name: buyer.name,
+                isBlocked: false,
+                tagAssignments: [],
+                createdAt: "",
+                updatedAt: "",
+            })
         }
     }
 
-    const showCreateOption =
-        query.trim().length > 0 &&
-        !results?.some((r) => r.name.toLowerCase() === query.toLowerCase())
+    function handleKeyDown(e: React.KeyboardEvent) {
+        // Only allow creating on Enter when debounced query is ready and
+        // create option is visible — prevents partial keystroke saves
+        if (e.key === "Enter" && showCreateOption) {
+            e.preventDefault()
+            handleCreateNew()
+        }
+        if (e.key === "Escape") {
+            setOpen(false)
+        }
+    }
+
+    const isPending = createMutation.isPending || isCheckingSimilarity
 
     return (
         <div ref={containerRef} className="relative">
@@ -105,49 +144,76 @@ export function BuyerSearchInput({
                     setQuery(e.target.value)
                     setOpen(true)
                 }}
-                onFocus={() => query && setOpen(true)}
-                onKeyDown={handleInputKeyDown}
+                onFocus={() => {
+                    if (query) setOpen(true)
+                }}
+                onKeyDown={handleKeyDown}
                 placeholder={placeholder}
-                disabled={disabled || createMutation.isPending}
+                disabled={disabled || isPending}
                 autoComplete="off"
             />
 
             {open && query.length > 0 && (
-                <div className="absolute z-50 w-full mt-1 bg-card border border-border shadow-md">
-                    {isFetching && (
+                <div className="absolute z-50 w-full mt-1 bg-card border border-border shadow-md max-h-64 overflow-y-auto">
+
+                    {/* Loading state — show when fetching OR when query hasn't debounced yet */}
+                    {(isFetching || debouncedQuery !== query) && (
                         <p className="px-3 py-2 text-sm text-muted-foreground">Searching…</p>
                     )}
 
-                    {!isFetching && results?.map((buyer) => (
+                    {/* Results — only show when debounced query matches typed query */}
+                    {!isFetching && debouncedQuery === query && results?.map((buyer) => (
                         <button
                             key={buyer.id}
                             type="button"
-                            className="w-full text-left px-3 py-2 text-sm hover:bg-muted/50 transition-colors"
+                            className="w-full text-left px-3 py-2.5 hover:bg-muted/50 transition-colors border-b border-border last:border-0"
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={() => handleSelect(buyer)}
                         >
-                            {buyer.name}
-                            {buyer.tagAssignments?.length > 0 && (
-                                <span className="ml-2 text-xs text-muted-foreground">
-                                    {buyer.tagAssignments.map((a) => a.tag.name).join(", ")}
+                            <div className="flex items-center gap-2">
+                                <span className="text-sm font-medium text-foreground">
+                                    {buyer.name}
                                 </span>
+                                {buyer.isBlocked && (
+                                    <span className="inline-flex items-center gap-0.5 text-xs text-destructive border border-destructive/30 px-1 py-0.5">
+                                        <ShieldOffIcon className="w-2.5 h-2.5" />
+                                        Blocked
+                                    </span>
+                                )}
+                            </div>
+                            {buyer.tagAssignments && buyer.tagAssignments.length > 0 && (
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                    {buyer.tagAssignments.map((a) => (
+                                        <span
+                                            key={a.id}
+                                            className="text-xs px-1.5 py-0.5 bg-primary/10 text-primary border border-primary/20"
+                                        >
+                                            {a.tag.name}
+                                        </span>
+                                    ))}
+                                </div>
                             )}
                         </button>
                     ))}
 
-                    {!isFetching && results?.length === 0 && !showCreateOption && (
+                    {/* No results message */}
+                    {!isFetching && debouncedQuery === query && results?.length === 0 && !showCreateOption && (
                         <p className="px-3 py-2 text-sm text-muted-foreground">No buyers found.</p>
                     )}
 
+                    {/* Create option — only shown after debounce settles and no exact match */}
                     {showCreateOption && (
                         <button
                             type="button"
-                            className="w-full text-left px-3 py-2 text-sm text-primary hover:bg-muted/50 transition-colors flex items-center gap-1.5 border-t border-border"
+                            className="w-full text-left px-3 py-2.5 text-sm text-primary hover:bg-muted/50 transition-colors flex items-center gap-1.5 border-t border-border"
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={handleCreateNew}
+                            disabled={isPending}
                         >
                             <PlusIcon className="w-3.5 h-3.5" />
-                            Create &quot;{query.trim()}&quot;
+                            {isCheckingSimilarity
+                                ? "Checking for duplicates…"
+                                : `Create "${debouncedQuery.trim()}"`}
                         </button>
                     )}
                 </div>
@@ -162,6 +228,7 @@ export function BuyerSearchInput({
                 onCancel={() => {
                     setShowDuplicateWarning(false)
                     setPendingName("")
+                    setSimilarBuyers([])
                 }}
             />
         </div>

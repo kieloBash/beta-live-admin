@@ -8,6 +8,7 @@ import { useAuthStore } from "@/features/auth"
 import { useSalesSummary, useTopSellers } from "@/features/sales"
 import { useShiftAlertCount, useShifts } from "@/features/shifts"
 import { useItems } from "@/features/items"
+import { useAgingCount } from "@/features/reports/hooks/use-reports"
 import { formatBusinessDate, manilaBusinessDate, getWeekStart } from "@/lib/utils/timezone"
 import { Button } from "@/components/ui/button"
 import { AlertTriangleIcon, LogOutIcon } from "lucide-react"
@@ -39,6 +40,7 @@ export default function AdminDashboardPage() {
     })
 
     const { data: alertCount } = useShiftAlertCount()
+    const { data: agingCount } = useAgingCount()
 
     const { data: pendingItems } = useItems({ status: "COMPLETED" })
     const todayPending = pendingItems?.filter((item) => {
@@ -94,6 +96,18 @@ export default function AdminDashboardPage() {
                         </span>
                         <Link href="/admin/shifts" className="underline font-medium ml-auto">
                             View shifts →
+                        </Link>
+                    </div>
+                ) : null}
+
+                {agingCount && agingCount > 0 ? (
+                    <div className="flex items-center gap-3 px-4 py-3 border border-orange-200 bg-orange-50 text-orange-800 text-sm">
+                        <AlertTriangleIcon className="w-4 h-4 shrink-0" />
+                        <span>
+                            {agingCount} item{agingCount !== 1 ? "s" : ""} pending reconciliation for too long.
+                        </span>
+                        <Link href="/admin/items" className="underline font-medium ml-auto">
+                            Reconcile now →
                         </Link>
                     </div>
                 ) : null}
