@@ -2,22 +2,24 @@
 
 "use client"
 
+import Link from "next/link"
+import { usePathname, useRouter } from "next/navigation"
 import { useAuthStore } from "@/features/auth"
 import { cn } from "@/lib/utils"
 import {
-    ClipboardListIcon,
     LayoutDashboardIcon,
-    LogOutIcon,
     RadioIcon,
+    ClipboardListIcon,
     TrophyIcon,
+    ReceiptIcon,
+    LogOutIcon,
 } from "lucide-react"
-import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
 
 const NAV_ITEMS = [
     { label: "Dashboard", href: "/seller/dashboard", icon: LayoutDashboardIcon },
     { label: "Live", href: "/seller/live", icon: RadioIcon },
     { label: "Shifts", href: "/seller/shifts", icon: ClipboardListIcon },
+    { label: "My Sales", href: "/seller/sales", icon: ReceiptIcon },
     { label: "Leaderboard", href: "/seller/leaderboard", icon: TrophyIcon },
 ]
 

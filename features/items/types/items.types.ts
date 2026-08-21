@@ -42,4 +42,5 @@ export type ItemRow = {
     saleItems: SaleItemRow[]
     createdAt: string
     updatedAt: string
+    notes?: string
 }
