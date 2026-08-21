@@ -2,15 +2,15 @@
 
 "use client"
 
-import { useState } from "react"
-import Link from "next/link"
-import { useBuyers } from "@/features/buyers"
-import { useDebouncedValue } from "@/hooks/use-debounced-value"
-import { DuplicateCleanupDialog } from "@/features/buyers/components/duplicate-cleanup-dialog"
-import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { ShieldOffIcon, MergeIcon } from "lucide-react"
+import { Input } from "@/components/ui/input"
+import { useBuyers } from "@/features/buyers"
+import { DuplicateCleanupDialog } from "@/features/buyers/components/duplicate-cleanup-dialog"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import api from "@/lib/axios"
+import { MergeIcon, ShieldOffIcon } from "lucide-react"
+import Link from "next/link"
+import { useState } from "react"
 
 type DuplicateCluster = { id: string; name: string; saleCount: number }[]
 
@@ -47,14 +47,21 @@ export default function AdminBuyersPage() {
                         All customers across all live sessions.
                     </p>
                 </div>
-                <Button
-                    variant="outline"
-                    onClick={handleFindDuplicates}
-                    disabled={loadingDuplicates}
-                >
-                    <MergeIcon className="w-4 h-4 mr-1.5" />
-                    {loadingDuplicates ? "Scanning…" : "Find duplicates"}
-                </Button>
+                <div className="flex gap-2">
+                    <Link href="/admin/buyers/frequency">
+                        <Button variant="outline">
+                            Frequency report
+                        </Button>
+                    </Link>
+                    <Button
+                        variant="outline"
+                        onClick={handleFindDuplicates}
+                        disabled={loadingDuplicates}
+                    >
+                        <MergeIcon className="w-4 h-4 mr-1.5" />
+                        {loadingDuplicates ? "Scanning…" : "Find duplicates"}
+                    </Button>
+                </div>
             </div>
 
             <Input

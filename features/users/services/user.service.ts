@@ -12,6 +12,7 @@ const USER_SELECT = {
     role: true,
     isActive: true,
     commissionRate: true,
+    dailyRate: true,
     createdAt: true,
 } as const
 
@@ -80,9 +81,8 @@ export async function updateUser(id: string, input: UpdateUserInput) {
             email: input.email,
             role: input.role,
             isActive: input.isActive,
-            ...(input.commissionRate !== undefined && {
-                commissionRate: input.commissionRate,
-            }),
+            ...(input.commissionRate !== undefined && { commissionRate: input.commissionRate }),
+            ...(input.dailyRate !== undefined && { dailyRate: input.dailyRate }),
         },
         select: USER_SELECT,
     })

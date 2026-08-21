@@ -1,23 +1,32 @@
 // features/payroll/types/payroll.types.ts
 
+export type PayrollShiftRow = {
+    claimId: string
+    date: string
+    shiftType: string
+    revenue: number
+    itemCount: number
+}
+
 export type PayrollEntry = {
     seller: {
         id: string
         name: string
         username: string
         commissionRate: string | null
+        dailyRate: string | null
     }
     shiftsWorked: number
     itemsSold: number
     totalRevenue: number
-    totalCommission: number
-    sales: {
-        id: string
-        date: string
-        shiftType: string
-        totalAmount: string
-        commissionAmount: string | null
-    }[]
+    avgSalesPerShift: number
+    basePay: number
+    commissionRate: number
+    commissionAmount: number
+    cashBonus: number
+    totalPay: number
+    bracketLabel: string
+    shifts: PayrollShiftRow[]
 }
 
 export type PayrollSummary = {
@@ -26,4 +35,7 @@ export type PayrollSummary = {
     entries: PayrollEntry[]
     grandTotalRevenue: number
     grandTotalCommission: number
+    grandTotalBasePay: number
+    grandTotalCashBonus: number
+    grandTotalPay: number
 }

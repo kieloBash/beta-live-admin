@@ -65,6 +65,7 @@ model User {
   role           Role         @default(SELLER)
   isActive       Boolean      @default(true)
   commissionRate Decimal?     @db.Decimal(5, 4)
+  dailyRate      Decimal?     @db.Decimal(10, 2)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   assignedShifts Shift[]      @relation("AssignedSeller")
@@ -182,6 +183,7 @@ model Sale {
   manualFreebieBonus Int             @default(0)
   commissionRate     Decimal?        @db.Decimal(5, 4)
   commissionAmount   Decimal?        @db.Decimal(10, 2)
+  bracketCashBonus   Decimal?        @db.Decimal(10, 2)
   isVoided           Boolean         @default(false)
   shiftClaim         ShiftClaim      @relation(fields: [shiftClaimId], references: [id])
   buyer              Buyer           @relation(fields: [buyerId], references: [id])
@@ -241,5 +243,16 @@ model SaleExpense {
 model Setting {
   key       String   @id
   value     String
+  updatedAt DateTime @updatedAt
+}
+
+model CommissionBracket {
+  id        String   @id @default(cuid())
+  loAmount  Decimal  @db.Decimal(10, 2)
+  hiAmount  Decimal? @db.Decimal(10, 2)
+  rate      Decimal  @db.Decimal(5, 4)
+  cashBonus Decimal  @db.Decimal(10, 2)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }

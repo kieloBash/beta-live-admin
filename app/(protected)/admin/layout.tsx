@@ -19,6 +19,8 @@ import {
     RadioIcon,
     SettingsIcon,
     WalletIcon,
+    TableIcon,
+    CalculatorIcon,
 } from "lucide-react"
 
 const NAV_ITEMS = [
@@ -31,6 +33,8 @@ const NAV_ITEMS = [
     { label: "Items", href: "/admin/items", icon: RadioIcon },
     { label: "Sales", href: "/admin/sales", icon: BarChart2Icon },
     { label: "Payroll", href: "/admin/payroll", icon: WalletIcon },
+    { label: "Brackets", href: "/admin/commission-brackets", icon: TableIcon },
+    { label: "Calculator", href: "/admin/calculator", icon: CalculatorIcon },
     { label: "Reports", href: "/admin/reports", icon: BarChart2Icon },
     { label: "Settings", href: "/admin/settings", icon: SettingsIcon },
 ]

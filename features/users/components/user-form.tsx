@@ -213,6 +213,37 @@ export function UserForm(props: Props) {
 
             {isEdit && (
                 <Controller
+                    name={"dailyRate" as keyof UpdateUserInput}
+                    control={form.control}
+                    render={({ field, fieldState }) => (
+                        <Field data-invalid={fieldState.invalid}>
+                            <FieldLabel htmlFor="dailyRate">Daily rate (₱)</FieldLabel>
+                            <p className="text-xs text-muted-foreground mb-1.5">
+                                Base pay per shift claimed. Leave blank for no base pay.
+                            </p>
+                            <Input
+                                {...field}
+                                id="dailyRate"
+                                type="number"
+                                min={0}
+                                step={1}
+                                placeholder="e.g. 200"
+                                aria-invalid={fieldState.invalid}
+                                disabled={isPending}
+                                value={field.value === null || field.value === undefined ? "" : String(field.value)}
+                                onChange={(e) => {
+                                    const val = e.target.value
+                                    field.onChange(val === "" ? null : parseFloat(val))
+                                }}
+                            />
+                            {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                        </Field>
+                    )}
+                />
+            )}
+
+            {isEdit && (
+                <Controller
                     name={"commissionRate" as keyof UpdateUserInput}
                     control={form.control}
                     render={({ field, fieldState }) => (

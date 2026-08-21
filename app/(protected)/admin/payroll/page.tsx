@@ -15,9 +15,7 @@ import {
     SelectValue,
 } from "@/components/ui/select"
 import { DownloadIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
-import { cn } from "@/lib/utils"
 
-// Default to current month
 function getDefaultDates() {
     const now = new Date()
     const firstDay = new Date(now.getFullYear(), now.getMonth(), 1)
@@ -26,6 +24,13 @@ function getDefaultDates() {
         dateFrom: firstDay.toISOString().split("T")[0],
         dateTo: lastDay.toISOString().split("T")[0],
     }
+}
+
+function fmt(n: number) {
+    return `₱${n.toLocaleString("en-PH", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    })}`
 }
 
 export default function AdminPayrollPage() {
@@ -39,20 +44,18 @@ export default function AdminPayrollPage() {
     const { data: users } = useUsers()
     const sellers = users?.filter((u) => u.role === "SELLER") ?? []
 
-    const { data: payroll, isLoading } = usePayroll({
+    const params = {
         dateFrom,
         dateTo,
         sellerId: sellerFilter === "all" ? undefined : sellerFilter,
-    })
+    }
+
+    const { data: payroll, isLoading } = usePayroll(params)
 
     async function handleExport() {
         setExporting(true)
         try {
-            await exportPayrollCSV({
-                dateFrom,
-                dateTo,
-                sellerId: sellerFilter === "all" ? undefined : sellerFilter,
-            })
+            await exportPayrollCSV(params)
         } finally {
             setExporting(false)
         }
@@ -66,7 +69,11 @@ export default function AdminPayrollPage() {
                 <div>
                     <h1 className="text-2xl font-semibold text-foreground font-heading">Payroll</h1>
                     <p className="text-sm text-muted-foreground mt-1">
-                        Commission summary per seller for the selected period.
+                        Commission and base pay per seller based on{" "}
+                        <a href="/admin/commission-brackets" className="text-primary hover:underline">
+                            bracket rates
+                        </a>
+                        . Only <strong>completed</strong> shifts are included.
                     </p>
                 </div>
                 <Button
@@ -108,9 +115,7 @@ export default function AdminPayrollPage() {
                         <SelectContent>
                             <SelectItem value="all">All sellers</SelectItem>
                             {sellers.map((s) => (
-                                <SelectItem key={s.id} value={s.id}>
-                                    {s.name}
-                                </SelectItem>
+                                <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
                             ))}
                         </SelectContent>
                     </Select>
@@ -119,23 +124,36 @@ export default function AdminPayrollPage() {
 
             {/* Grand totals */}
             {payroll && (
-                <div className="grid grid-cols-2 gap-3">
-                    <div className="border border-border p-4">
-                        <p className="text-xs uppercase tracking-widest text-muted-foreground font-heading">
-                            Total revenue
-                        </p>
-                        <p className="text-3xl font-bold text-foreground font-heading mt-1">
-                            ₱{payroll.grandTotalRevenue.toLocaleString("en-PH")}
-                        </p>
-                    </div>
-                    <div className="border border-border p-4">
-                        <p className="text-xs uppercase tracking-widest text-muted-foreground font-heading">
-                            Total commission payable
-                        </p>
-                        <p className="text-3xl font-bold text-primary font-heading mt-1">
-                            ₱{payroll.grandTotalCommission.toLocaleString("en-PH", { minimumFractionDigits: 2 })}
-                        </p>
-                    </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                    {[
+                        { label: "Total Revenue", value: fmt(payroll.grandTotalRevenue) },
+                        { label: "Base Pay", value: fmt(payroll.grandTotalBasePay) },
+                        { label: "Commission", value: fmt(payroll.grandTotalCommission) },
+                        { label: "Cash Bonus", value: fmt(payroll.grandTotalCashBonus) },
+                        {
+                            label: "Total Payable",
+                            value: fmt(payroll.grandTotalPay),
+                            highlight: true,
+                        },
+                    ].map((stat) => (
+                        <div
+                            key={stat.label}
+                            className={`border p-4 ${stat.highlight
+                                ? "border-primary bg-primary/5"
+                                : "border-border"
+                                }`}
+                        >
+                            <p className="text-xs uppercase tracking-widest text-muted-foreground font-heading">
+                                {stat.label}
+                            </p>
+                            <p
+                                className={`text-xl font-bold font-heading mt-1 ${stat.highlight ? "text-primary" : "text-foreground"
+                                    }`}
+                            >
+                                {stat.value}
+                            </p>
+                        </div>
+                    ))}
                 </div>
             )}
 
@@ -143,55 +161,61 @@ export default function AdminPayrollPage() {
                 <p className="text-sm text-muted-foreground">Computing payroll…</p>
             )}
 
-            {/* Per-seller breakdown */}
             {payroll && payroll.entries.length === 0 && (
                 <div className="border border-dashed border-border px-6 py-12 text-center text-sm text-muted-foreground">
-                    No sales data for the selected period.
+                    No completed shifts for the selected period.
                 </div>
             )}
 
+            {/* Per-seller breakdown */}
             <div className="space-y-3">
                 {payroll?.entries.map((entry) => {
                     const isExpanded = expandedSeller === entry.seller.id
-                    const commissionPct = entry.seller.commissionRate
-                        ? `${(Number(entry.seller.commissionRate) * 100).toFixed(1)}%`
-                        : "No rate set"
+                    const dailyRate = Number(entry.seller.dailyRate ?? 0)
 
                     return (
                         <div key={entry.seller.id} className="border border-border">
-                            {/* Seller header */}
+
+                            {/* Seller summary row */}
                             <button
                                 type="button"
                                 className="w-full text-left px-4 py-4 hover:bg-muted/20 transition-colors"
-                                onClick={() => setExpandedSeller(isExpanded ? null : entry.seller.id)}
+                                onClick={() =>
+                                    setExpandedSeller(isExpanded ? null : entry.seller.id)
+                                }
                             >
-                                <div className="flex items-center justify-between">
-                                    <div>
-                                        <p className="font-semibold text-foreground">{entry.seller.name}</p>
+                                <div className="flex items-center justify-between gap-4">
+                                    <div className="min-w-0">
+                                        <p className="font-semibold text-foreground">
+                                            {entry.seller.name}
+                                        </p>
                                         <p className="text-xs text-muted-foreground mt-0.5">
-                                            @{entry.seller.username} · {commissionPct} commission
+                                            @{entry.seller.username} · daily rate: {fmt(dailyRate)} ·{" "}
+                                            bracket: {entry.bracketLabel}
                                         </p>
                                     </div>
-                                    <div className="flex items-center gap-6">
+                                    <div className="flex items-center gap-4 shrink-0">
+                                        {[
+                                            { label: "Shifts", value: entry.shiftsWorked },
+                                            { label: "Items", value: entry.itemsSold },
+                                            {
+                                                label: "Avg/shift",
+                                                value: `₱${entry.avgSalesPerShift.toLocaleString("en-PH")}`,
+                                            },
+                                            { label: "Base pay", value: fmt(entry.basePay) },
+                                            { label: "Commission", value: fmt(entry.commissionAmount) },
+                                            { label: "Bonus", value: fmt(entry.cashBonus) },
+                                        ].map((col) => (
+                                            <div key={col.label} className="text-right hidden sm:block">
+                                                <p className="text-xs text-muted-foreground">{col.label}</p>
+                                                <p className="font-semibold text-foreground text-sm">
+                                                    {col.value}
+                                                </p>
+                                            </div>
+                                        ))}
                                         <div className="text-right">
-                                            <p className="text-xs text-muted-foreground">Shifts</p>
-                                            <p className="font-semibold text-foreground">{entry.shiftsWorked}</p>
-                                        </div>
-                                        <div className="text-right">
-                                            <p className="text-xs text-muted-foreground">Items</p>
-                                            <p className="font-semibold text-foreground">{entry.itemsSold}</p>
-                                        </div>
-                                        <div className="text-right">
-                                            <p className="text-xs text-muted-foreground">Revenue</p>
-                                            <p className="font-semibold text-foreground">
-                                                ₱{entry.totalRevenue.toLocaleString("en-PH")}
-                                            </p>
-                                        </div>
-                                        <div className="text-right min-w-[80px]">
-                                            <p className="text-xs text-muted-foreground">Commission</p>
-                                            <p className="font-bold text-primary">
-                                                ₱{entry.totalCommission.toLocaleString("en-PH", { minimumFractionDigits: 2 })}
-                                            </p>
+                                            <p className="text-xs text-muted-foreground">Total pay</p>
+                                            <p className="font-bold text-primary">{fmt(entry.totalPay)}</p>
                                         </div>
                                         {isExpanded ? (
                                             <ChevronUpIcon className="w-4 h-4 text-muted-foreground" />
@@ -202,46 +226,105 @@ export default function AdminPayrollPage() {
                                 </div>
                             </button>
 
-                            {/* Sale breakdown */}
+                            {/* Shift breakdown */}
                             {isExpanded && (
                                 <div className="border-t border-border">
                                     <table className="w-full text-sm">
                                         <thead>
                                             <tr className="border-b border-border bg-muted/30">
-                                                <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">Date</th>
-                                                <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">Shift</th>
-                                                <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">Sale revenue</th>
-                                                <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">Commission</th>
+                                                <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">
+                                                    Date
+                                                </th>
+                                                <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">
+                                                    Shift
+                                                </th>
+                                                <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">
+                                                    Items
+                                                </th>
+                                                <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">
+                                                    Revenue
+                                                </th>
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {entry.sales.map((sale) => (
-                                                <tr key={sale.id} className="border-b border-border last:border-0 hover:bg-muted/10">
-                                                    <td className="px-4 py-2 text-foreground">{sale.date}</td>
-                                                    <td className="px-4 py-2 text-muted-foreground capitalize">
-                                                        {sale.shiftType.toLowerCase()}
+                                            {entry.shifts.map((shift) => (
+                                                <tr
+                                                    key={shift.claimId}
+                                                    className="border-b border-border last:border-0 hover:bg-muted/10"
+                                                >
+                                                    <td className="px-4 py-2.5 text-foreground">
+                                                        {shift.date}
                                                     </td>
-                                                    <td className="px-4 py-2 font-medium text-foreground">
-                                                        ₱{Number(sale.totalAmount).toLocaleString("en-PH")}
+                                                    <td className="px-4 py-2.5 text-muted-foreground capitalize">
+                                                        {shift.shiftType.charAt(0) +
+                                                            shift.shiftType.slice(1).toLowerCase()}
                                                     </td>
-                                                    <td className="px-4 py-2 text-primary font-medium">
-                                                        {sale.commissionAmount
-                                                            ? `₱${Number(sale.commissionAmount).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`
-                                                            : <span className="text-muted-foreground">—</span>}
+                                                    <td className="px-4 py-2.5 text-foreground">
+                                                        {shift.itemCount}
+                                                    </td>
+                                                    <td className="px-4 py-2.5 font-medium text-foreground">
+                                                        {fmt(shift.revenue)}
                                                     </td>
                                                 </tr>
                                             ))}
                                         </tbody>
+
+                                        {/* Pay computation */}
                                         <tfoot>
                                             <tr className="border-t border-border bg-muted/20">
-                                                <td colSpan={2} className="px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                                                    Total
+                                                <td
+                                                    colSpan={3}
+                                                    className="px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide"
+                                                >
+                                                    Subtotal revenue
                                                 </td>
                                                 <td className="px-4 py-2 font-bold text-foreground">
-                                                    ₱{entry.totalRevenue.toLocaleString("en-PH")}
+                                                    {fmt(entry.totalRevenue)}
                                                 </td>
-                                                <td className="px-4 py-2 font-bold text-primary">
-                                                    ₱{entry.totalCommission.toLocaleString("en-PH", { minimumFractionDigits: 2 })}
+                                            </tr>
+                                            <tr className="bg-muted/10">
+                                                <td
+                                                    colSpan={3}
+                                                    className="px-4 py-2 text-xs font-medium text-muted-foreground"
+                                                >
+                                                    Base pay ({entry.shiftsWorked} shifts × {fmt(dailyRate)})
+                                                </td>
+                                                <td className="px-4 py-2 font-semibold text-foreground">
+                                                    {fmt(entry.basePay)}
+                                                </td>
+                                            </tr>
+                                            <tr className="bg-muted/10">
+                                                <td
+                                                    colSpan={3}
+                                                    className="px-4 py-2 text-xs font-medium text-muted-foreground"
+                                                >
+                                                    Commission ({(entry.commissionRate * 100).toFixed(2)}% of{" "}
+                                                    {fmt(entry.totalRevenue)})
+                                                </td>
+                                                <td className="px-4 py-2 font-semibold text-foreground">
+                                                    {fmt(entry.commissionAmount)}
+                                                </td>
+                                            </tr>
+                                            <tr className="bg-muted/10">
+                                                <td
+                                                    colSpan={3}
+                                                    className="px-4 py-2 text-xs font-medium text-muted-foreground"
+                                                >
+                                                    Cash bonus (bracket: {entry.bracketLabel})
+                                                </td>
+                                                <td className="px-4 py-2 font-semibold text-foreground">
+                                                    {fmt(entry.cashBonus)}
+                                                </td>
+                                            </tr>
+                                            <tr className="border-t-2 border-border bg-primary/5">
+                                                <td
+                                                    colSpan={3}
+                                                    className="px-4 py-3 font-bold text-foreground"
+                                                >
+                                                    Total payable
+                                                </td>
+                                                <td className="px-4 py-3 font-bold text-primary text-base">
+                                                    {fmt(entry.totalPay)}
                                                 </td>
                                             </tr>
                                         </tfoot>

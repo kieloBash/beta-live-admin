@@ -10,7 +10,6 @@ const adapter = new PrismaPg({
 })
 
 const prisma = new PrismaClient({ adapter })
-
 async function main() {
     console.log("🌱 Seeding database...")
 
@@ -57,7 +56,8 @@ async function main() {
             passwordHash: sellerHash,
             role: Role.SELLER,
             isActive: true,
-            commissionRate: 0.05, // 5%
+            commissionRate: 0.05,
+            dailyRate: 450,
         },
     })
     console.log(`✅ Seller 1: ${seller1.email}`)
@@ -73,6 +73,7 @@ async function main() {
             role: Role.SELLER,
             isActive: true,
             commissionRate: 0.05,
+            dailyRate: 450,
         },
     })
     console.log(`✅ Seller 2: ${seller2.email}`)
@@ -87,7 +88,8 @@ async function main() {
             passwordHash: sellerHash,
             role: Role.SELLER,
             isActive: true,
-            commissionRate: 0.04, // 4%
+            commissionRate: 0.04,
+            dailyRate: 450,
         },
     })
     console.log(`✅ Seller 3: ${seller3.email}`)
@@ -179,6 +181,25 @@ async function main() {
         console.log(`✅ Buyer: ${buyer.name}`)
     }
 
+    // ─── Commission Brackets ─────────────────────────────────────────────────
+    console.log("\n💰 Seeding commission brackets...")
+
+    await prisma.commissionBracket.deleteMany()
+    const brackets = [
+        { loAmount: 0, hiAmount: 1000, rate: 0.0000, cashBonus: 0, sortOrder: 0 },
+        { loAmount: 1000, hiAmount: 2000, rate: 0.0000, cashBonus: 0, sortOrder: 1 },
+        { loAmount: 2000, hiAmount: 3000, rate: 0.0100, cashBonus: 0, sortOrder: 2 },
+        { loAmount: 3000, hiAmount: 4000, rate: 0.0150, cashBonus: 50, sortOrder: 3 },
+        { loAmount: 4000, hiAmount: 5000, rate: 0.0225, cashBonus: 75, sortOrder: 4 },
+        { loAmount: 5000, hiAmount: 6000, rate: 0.0250, cashBonus: 100, sortOrder: 5 },
+        { loAmount: 6000, hiAmount: 7000, rate: 0.0300, cashBonus: 250, sortOrder: 6 },
+        { loAmount: 7000, hiAmount: null, rate: 0.0400, cashBonus: 500, sortOrder: 7 },
+    ]
+    for (const bracket of brackets) {
+        await prisma.commissionBracket.create({ data: bracket })
+    }
+    console.log(`✅ ${brackets.length} commission brackets seeded`)
+
     // ─── Default Settings ────────────────────────────────────────────────────
     console.log("\n⚙️  Seeding settings...")
 
@@ -227,7 +248,7 @@ async function main() {
         })
         console.log(`✅ Setting: ${setting.key}`)
     }
-    console.log("\n📅 Seeding shifts...")
+    console.log("\n📅 Seeding shifts & sales (2 weeks)...")
 
     const today = new Date()
     const currentWeekDays = getWeekDays(today)
@@ -262,74 +283,6 @@ async function main() {
         })
     }
 
-    // Previous week — completed shifts
-    const prevMon = prevWeekDays[0]
-    const prevMonMorning = await upsertShift(prevMon, ShiftType.MORNING, seller1.id)
-    await prisma.shift.update({ where: { id: prevMonMorning.id }, data: { status: ShiftStatus.COMPLETED } })
-    const prevMonMorningClaim = await upsertClaim(prevMonMorning.id, seller1.id, seller1.id, ShiftClaimStatus.COMPLETED)
-
-    const prevMonAfternoon = await upsertShift(prevMon, ShiftType.AFTERNOON, seller2.id)
-    await prisma.shift.update({ where: { id: prevMonAfternoon.id }, data: { status: ShiftStatus.COMPLETED } })
-    const prevMonAfternoonClaim = await upsertClaim(prevMonAfternoon.id, seller1.id, seller2.id, ShiftClaimStatus.COMPLETED, false)
-
-    const prevWed = prevWeekDays[2]
-    const prevWedEvening = await upsertShift(prevWed, ShiftType.EVENING)
-    await prisma.shift.update({ where: { id: prevWedEvening.id }, data: { status: ShiftStatus.COMPLETED } })
-    const prevWedEveningClaim = await upsertClaim(prevWedEvening.id, seller3.id, null, ShiftClaimStatus.COMPLETED, true)
-
-    const prevFri = prevWeekDays[4]
-    const prevFriMorning = await upsertShift(prevFri, ShiftType.MORNING, seller1.id)
-    await prisma.shift.update({ where: { id: prevFriMorning.id }, data: { status: ShiftStatus.COMPLETED } })
-    const prevFriMorningClaim1 = await upsertClaim(prevFriMorning.id, seller1.id, seller1.id, ShiftClaimStatus.COMPLETED)
-    const prevFriMorningClaim2 = await upsertClaim(prevFriMorning.id, seller2.id, seller1.id, ShiftClaimStatus.COMPLETED, true)
-
-    console.log(`✅ Previous week shifts created`)
-
-    // Current week
-    const curMon = currentWeekDays[0]
-    await upsertShift(curMon, ShiftType.MORNING, seller1.id)
-
-    const curMonAfternoon = await upsertShift(curMon, ShiftType.AFTERNOON, seller2.id)
-    await prisma.shift.update({ where: { id: curMonAfternoon.id }, data: { status: ShiftStatus.ACTIVE } })
-    const curMonAfternoonClaim = await upsertClaim(curMonAfternoon.id, seller2.id, seller2.id)
-
-    await upsertShift(curMon, ShiftType.EVENING)
-
-    const curTue = currentWeekDays[1]
-    const curTueMorning = await upsertShift(curTue, ShiftType.MORNING, seller1.id)
-    await prisma.shift.update({ where: { id: curTueMorning.id }, data: { status: ShiftStatus.ACTIVE } })
-    const curTueMorningClaim = await upsertClaim(curTueMorning.id, seller2.id, seller1.id, ShiftClaimStatus.ACTIVE, false)
-
-    const curTueAfternoon = await upsertShift(curTue, ShiftType.AFTERNOON, seller3.id)
-    await prisma.shift.update({ where: { id: curTueAfternoon.id }, data: { status: ShiftStatus.ACTIVE } })
-    const curTueAfternoonClaim = await upsertClaim(curTueAfternoon.id, seller3.id, seller3.id)
-
-    const curWed = currentWeekDays[2]
-    const curWedMorning = await upsertShift(curWed, ShiftType.MORNING, seller1.id)
-    await prisma.shift.update({ where: { id: curWedMorning.id }, data: { status: ShiftStatus.ACTIVE } })
-    const curWedMorningClaim1 = await upsertClaim(curWedMorning.id, seller1.id, seller1.id)
-    const curWedMorningClaim2 = await upsertClaim(curWedMorning.id, seller2.id, seller1.id, ShiftClaimStatus.ACTIVE, false)
-
-    const curWedEvening = await upsertShift(curWed, ShiftType.EVENING)
-    await prisma.shift.update({ where: { id: curWedEvening.id }, data: { status: ShiftStatus.ACTIVE } })
-    const curWedEveningClaim = await upsertClaim(curWedEvening.id, seller3.id, null, ShiftClaimStatus.ACTIVE, false)
-
-    const curThu = currentWeekDays[3]
-    await upsertShift(curThu, ShiftType.MORNING, seller2.id)
-
-    const curFri = currentWeekDays[4]
-    await upsertShift(curFri, ShiftType.MORNING, seller1.id)
-    await upsertShift(curFri, ShiftType.AFTERNOON, seller2.id)
-    await upsertShift(curFri, ShiftType.EVENING, seller3.id)
-
-    const curSat = currentWeekDays[5]
-    await upsertShift(curSat, ShiftType.MORNING)
-
-    console.log(`✅ Current week shifts created`)
-
-    // ─── Items & Sales ────────────────────────────────────────────────────────
-    console.log("\n🛍️  Seeding items & sales...")
-
     // Helper: get or create a sale for a buyer+shiftClaim
     async function getOrCreateSale(shiftClaimId: string, buyerId: string) {
         const existing = await prisma.sale.findFirst({
@@ -346,6 +299,7 @@ async function main() {
             include: {
                 saleItems: { include: { appliedBundleItem: true } },
                 appliedBundles: true,
+                shiftClaim: { include: { seller: { select: { commissionRate: true } } } },
             },
         })
         if (!sale) return
@@ -359,8 +313,14 @@ async function main() {
             .reduce((sum, si) => sum + Number(si.priceAtSale) - Number(si.discountAmount), 0)
         const totalAmount = bundleTotal + unbundledTotal
         const freebieCount = Math.floor(totalAmount / 800) + sale.manualFreebieBonus
+        const commissionRate = sale.shiftClaim.seller.commissionRate
+            ? Number(sale.shiftClaim.seller.commissionRate) : null
+        const commissionAmount = commissionRate !== null ? totalAmount * commissionRate : null
 
-        await prisma.sale.update({ where: { id: saleId }, data: { totalAmount, freebieCount } })
+        await prisma.sale.update({
+            where: { id: saleId },
+            data: { totalAmount, freebieCount, commissionRate, commissionAmount },
+        })
     }
 
     // Helper: add a single item to a sale
@@ -377,13 +337,7 @@ async function main() {
         const categoryId = categories[categoryName]
         const sale = await getOrCreateSale(shiftClaimId, buyerId)
         const item = await prisma.item.create({
-            data: {
-                name: categoryName,
-                categoryId,
-                platform,
-                status,
-                shiftClaimId,
-            },
+            data: { name: categoryName, categoryId, platform, status, shiftClaimId },
         })
         await prisma.saleItem.create({
             data: {
@@ -416,13 +370,7 @@ async function main() {
         for (let i = 0; i < categoryNames.length; i++) {
             const categoryId = categories[categoryNames[i]]
             const item = await prisma.item.create({
-                data: {
-                    name: categoryNames[i],
-                    categoryId,
-                    platform,
-                    status: itemStatus,
-                    shiftClaimId,
-                },
+                data: { name: categoryNames[i], categoryId, platform, status: itemStatus, shiftClaimId },
             })
             const si = await prisma.saleItem.create({
                 data: {
@@ -440,10 +388,9 @@ async function main() {
             data: {
                 saleId: sale.id,
                 bundlePriceId: bundle.id,
-                bundleTotal:
-                    paymentType === PaymentType.PREPAID
-                        ? bundle.bundleTotal - pfDiscount
-                        : bundle.bundleTotal,
+                bundleTotal: paymentType === PaymentType.PREPAID
+                    ? bundle.bundleTotal - pfDiscount
+                    : bundle.bundleTotal,
                 pfDiscount: paymentType === PaymentType.PREPAID ? pfDiscount : 0,
             },
         })
@@ -458,63 +405,267 @@ async function main() {
         return sale
     }
 
-    // ── PREVIOUS WEEK SALES (completed/reconciled) ────────────────────────────
+    // ── WEEK 1 (previous week) — all COMPLETED/reconciled ─────────────────────
 
-    // Prev Mon Morning — Ana's shift: Maria Santos bought 3 items (all SOLD_CONFIRMED)
-    await addItem(prevMonMorningClaim.id, buyers["Maria Santos"], "Tops", 199, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
-    await addItem(prevMonMorningClaim.id, buyers["Maria Santos"], "Bottoms", 249, Platform.SHOPEE, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
-    await addItem(prevMonMorningClaim.id, buyers["Juan dela Cruz"], "Dresses", 299, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
-    console.log(`✅ Prev Mon Morning — 3 items (SOLD_CONFIRMED)`)
+    // Mon — Ana morning, Carlo afternoon
+    const w1Mon = prevWeekDays[0]
+    const w1MonMorning = await upsertShift(w1Mon, ShiftType.MORNING, seller1.id)
+    await prisma.shift.update({ where: { id: w1MonMorning.id }, data: { status: ShiftStatus.COMPLETED } })
+    const w1MonMorningClaim = await upsertClaim(w1MonMorning.id, seller1.id, seller1.id, ShiftClaimStatus.COMPLETED)
 
-    // Prev Mon Afternoon — backup Ana's shift: bundle + single item
-    await addBundle(prevMonAfternoonClaim.id, buyers["Rosa Mendoza"], 0, ["Tops", "Bottoms"], Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
-    await addItem(prevMonAfternoonClaim.id, buyers["Pedro Garcia"], "Accessories", 99, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.JOYJOY)
-    console.log(`✅ Prev Mon Afternoon — bundle + 1 item (mixed status)`)
+    const w1MonAfternoon = await upsertShift(w1Mon, ShiftType.AFTERNOON, seller2.id)
+    await prisma.shift.update({ where: { id: w1MonAfternoon.id }, data: { status: ShiftStatus.COMPLETED } })
+    const w1MonAfternoonClaim = await upsertClaim(w1MonAfternoon.id, seller2.id, seller2.id, ShiftClaimStatus.COMPLETED)
 
-    // Prev Wed Evening — Maria Cruz's backup shift
-    await addItem(prevWedEveningClaim.id, buyers["Liza Bautista"], "Shoes", 349, Platform.TIKTOK, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
-    await addItem(prevWedEveningClaim.id, buyers["Liza Bautista"], "Bags", 299, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
-    console.log(`✅ Prev Wed Evening — 2 items (SOLD_CONFIRMED)`)
+    // Mon Morning — Ana: 6 items across 3 buyers → ₱1,296
+    await addItem(w1MonMorningClaim.id, buyers["Maria Santos"], "Tops", 199, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1MonMorningClaim.id, buyers["Maria Santos"], "Bottoms", 249, Platform.SHOPEE, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1MonMorningClaim.id, buyers["Maria Santos"], "Accessories", 149, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1MonMorningClaim.id, buyers["Juan dela Cruz"], "Dresses", 299, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1MonMorningClaim.id, buyers["Juan dela Cruz"], "Shoes", 299, Platform.TIKTOK, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1MonMorningClaim.id, buyers["Ana Reyes"], "Tops", 149, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    console.log(`✅ W1 Mon Morning — Ana — 6 items`)
 
-    // Prev Fri Morning — multi-seller: Ana + Carlo backup
-    await addItem(prevFriMorningClaim1.id, buyers["Mark Aquino"], "Outerwear", 399, Platform.SHOPEE, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
-    await addItem(prevFriMorningClaim1.id, buyers["Mark Aquino"], "Tops", 149, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
-    await addItem(prevFriMorningClaim2.id, buyers["Jenny Ramos"], "Dresses", 249, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.RETURNED_TO_SELLER)
-    console.log(`✅ Prev Fri Morning — 3 items across 2 sellers`)
+    // Mon Afternoon — Carlo: 5 items → ₱1,097
+    await addItem(w1MonAfternoonClaim.id, buyers["Rosa Mendoza"], "Dresses", 349, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1MonAfternoonClaim.id, buyers["Rosa Mendoza"], "Bags", 299, Platform.SHOPEE, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1MonAfternoonClaim.id, buyers["Pedro Garcia"], "Bottoms", 199, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1MonAfternoonClaim.id, buyers["Pedro Garcia"], "Tops", 99, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.JOYJOY)
+    await addItem(w1MonAfternoonClaim.id, buyers["Liza Bautista"], "Shoes", 299, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    console.log(`✅ W1 Mon Afternoon — Carlo — 5 items`)
 
-    // ── CURRENT WEEK SALES (active/pending) ───────────────────────────────────
+    // Tue — Ana morning, Maria Cruz evening
+    const w1Tue = prevWeekDays[1]
+    const w1TueMorning = await upsertShift(w1Tue, ShiftType.MORNING, seller1.id)
+    await prisma.shift.update({ where: { id: w1TueMorning.id }, data: { status: ShiftStatus.COMPLETED } })
+    const w1TueMorningClaim = await upsertClaim(w1TueMorning.id, seller1.id, seller1.id, ShiftClaimStatus.COMPLETED)
 
-    // Cur Mon Afternoon — Carlo's normal shift (COMPLETED items — pending reconciliation)
-    await addItem(curMonAfternoonClaim.id, buyers["Maria Santos"], "Tops", 199, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.COMPLETED)
-    await addItem(curMonAfternoonClaim.id, buyers["Maria Santos"], "Accessories", 149, Platform.SHOPEE, PaymentType.PREPAID, 50, ItemStatus.COMPLETED)
-    await addItem(curMonAfternoonClaim.id, buyers["Carlo Villanueva"], "Bottoms", 299, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.COMPLETED)
-    console.log(`✅ Cur Mon Afternoon — 3 items (COMPLETED, pending reconciliation)`)
+    const w1TueEvening = await upsertShift(w1Tue, ShiftType.EVENING, seller3.id)
+    await prisma.shift.update({ where: { id: w1TueEvening.id }, data: { status: ShiftStatus.COMPLETED } })
+    const w1TueEveningClaim = await upsertClaim(w1TueEvening.id, seller3.id, seller3.id, ShiftClaimStatus.COMPLETED)
 
-    // Cur Tue Morning — Carlo backup on Ana's shift
-    await addItem(curTueMorningClaim.id, buyers["Rosa Mendoza"], "Dresses", 349, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.COMPLETED)
-    await addBundle(curTueMorningClaim.id, buyers["Juan dela Cruz"], 3, ["Tops", "Bottoms"], Platform.TIKTOK, PaymentType.PREPAID, 35, ItemStatus.COMPLETED)
-    console.log(`✅ Cur Tue Morning — 1 item + 1 bundle (COMPLETED)`)
+    // Tue Morning — Ana: bundle + 3 items → ₱1,048
+    await addBundle(w1TueMorningClaim.id, buyers["Mark Aquino"], 0, ["Tops", "Bottoms"], Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1TueMorningClaim.id, buyers["Mark Aquino"], "Accessories", 99, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1TueMorningClaim.id, buyers["Carlo Villanueva"], "Dresses", 299, Platform.TIKTOK, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1TueMorningClaim.id, buyers["Jenny Ramos"], "Bags", 299, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    console.log(`✅ W1 Tue Morning — Ana — bundle + 3 items`)
 
-    // Cur Tue Afternoon — Maria Cruz normal shift
-    await addItem(curTueAfternoonClaim.id, buyers["Ben Torres"], "Bags", 399, Platform.FACEBOOK, PaymentType.COD, 0, ItemStatus.COMPLETED)
-    await addItem(curTueAfternoonClaim.id, buyers["Liza Bautista"], "Shoes", 299, Platform.FACEBOOK, PaymentType.PREPAID, 50, ItemStatus.COMPLETED)
-    console.log(`✅ Cur Tue Afternoon — 2 items (COMPLETED)`)
+    // Tue Evening — Maria Cruz: 5 items → ₱1,494
+    await addItem(w1TueEveningClaim.id, buyers["Maria Santos"], "Outerwear", 399, Platform.FACEBOOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1TueEveningClaim.id, buyers["Maria Santos"], "Shoes", 299, Platform.FACEBOOK, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1TueEveningClaim.id, buyers["Ben Torres"], "Bags", 299, Platform.FACEBOOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1TueEveningClaim.id, buyers["Ben Torres"], "Tops", 149, Platform.FACEBOOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1TueEveningClaim.id, buyers["Liza Bautista"], "Dresses", 349, Platform.TIKTOK, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
+    console.log(`✅ W1 Tue Evening — Maria Cruz — 5 items`)
 
-    // Cur Wed Morning — Ana normal + Carlo backup on same shift
-    // Ana's sales
-    await addItem(curWedMorningClaim1.id, buyers["Maria Santos"], "Outerwear", 499, Platform.SHOPEE, PaymentType.PREPAID, 50, ItemStatus.PENDING)
-    await addBundle(curWedMorningClaim1.id, buyers["Pedro Garcia"], 2, ["Tops", "Bottoms"], Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.PENDING)
-    // Carlo's backup sales
-    await addItem(curWedMorningClaim2.id, buyers["Jenny Ramos"], "Dresses", 249, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.PENDING)
-    await addItem(curWedMorningClaim2.id, buyers["Mark Aquino"], "Accessories", 99, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.PENDING)
-    console.log(`✅ Cur Wed Morning — 4 items across 2 sellers (PENDING)`)
+    // Wed — Carlo morning, Ana afternoon
+    const w1Wed = prevWeekDays[2]
+    const w1WedMorning = await upsertShift(w1Wed, ShiftType.MORNING, seller2.id)
+    await prisma.shift.update({ where: { id: w1WedMorning.id }, data: { status: ShiftStatus.COMPLETED } })
+    const w1WedMorningClaim = await upsertClaim(w1WedMorning.id, seller2.id, seller2.id, ShiftClaimStatus.COMPLETED)
 
-    // Cur Wed Evening — Maria Cruz backup on unassigned shift (large sale to trigger freebies)
-    await addItem(curWedEveningClaim.id, buyers["Maria Santos"], "Tops", 249, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.PENDING)
-    await addItem(curWedEveningClaim.id, buyers["Maria Santos"], "Dresses", 349, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.PENDING)
-    await addItem(curWedEveningClaim.id, buyers["Maria Santos"], "Bags", 299, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.PENDING)
-    // Maria Santos total = 249+349+299 = 897 → 1 freebie auto
-    console.log(`✅ Cur Wed Evening — 3 items for Maria Santos (₱897 → 1 freebie)`)
+    const w1WedAfternoon = await upsertShift(w1Wed, ShiftType.AFTERNOON, seller1.id)
+    await prisma.shift.update({ where: { id: w1WedAfternoon.id }, data: { status: ShiftStatus.COMPLETED } })
+    const w1WedAfternoonClaim = await upsertClaim(w1WedAfternoon.id, seller1.id, seller1.id, ShiftClaimStatus.COMPLETED)
+
+    // Wed Morning — Carlo: bundle + 4 items → ₱1,445
+    await addBundle(w1WedMorningClaim.id, buyers["Juan dela Cruz"], 3, ["Tops", "Bottoms"], Platform.TIKTOK, PaymentType.PREPAID, 35, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1WedMorningClaim.id, buyers["Rosa Mendoza"], "Shoes", 349, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1WedMorningClaim.id, buyers["Rosa Mendoza"], "Bags", 299, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1WedMorningClaim.id, buyers["Ana Reyes"], "Outerwear", 399, Platform.SHOPEE, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
+    console.log(`✅ W1 Wed Morning — Carlo — bundle + 4 items`)
+
+    // Wed Afternoon — Ana: 6 items → ₱1,444
+    await addItem(w1WedAfternoonClaim.id, buyers["Mark Aquino"], "Outerwear", 499, Platform.SHOPEE, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1WedAfternoonClaim.id, buyers["Mark Aquino"], "Dresses", 249, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1WedAfternoonClaim.id, buyers["Jenny Ramos"], "Tops", 199, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1WedAfternoonClaim.id, buyers["Jenny Ramos"], "Bottoms", 249, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1WedAfternoonClaim.id, buyers["Carlo Villanueva"], "Shoes", 299, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1WedAfternoonClaim.id, buyers["Carlo Villanueva"], "Accessories", 149, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    console.log(`✅ W1 Wed Afternoon — Ana — 6 items`)
+
+    // Thu — Maria Cruz morning
+    const w1Thu = prevWeekDays[3]
+    const w1ThuMorning = await upsertShift(w1Thu, ShiftType.MORNING, seller3.id)
+    await prisma.shift.update({ where: { id: w1ThuMorning.id }, data: { status: ShiftStatus.COMPLETED } })
+    const w1ThuMorningClaim = await upsertClaim(w1ThuMorning.id, seller3.id, seller3.id, ShiftClaimStatus.COMPLETED)
+
+    // Thu Morning — Maria Cruz: 7 items → ₱1,943
+    await addItem(w1ThuMorningClaim.id, buyers["Maria Santos"], "Outerwear", 499, Platform.SHOPEE, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1ThuMorningClaim.id, buyers["Maria Santos"], "Dresses", 349, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1ThuMorningClaim.id, buyers["Maria Santos"], "Shoes", 299, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1ThuMorningClaim.id, buyers["Juan dela Cruz"], "Bags", 299, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1ThuMorningClaim.id, buyers["Juan dela Cruz"], "Bottoms", 249, Platform.TIKTOK, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1ThuMorningClaim.id, buyers["Pedro Garcia"], "Tops", 199, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1ThuMorningClaim.id, buyers["Pedro Garcia"], "Accessories", 99, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    console.log(`✅ W1 Thu Morning — Maria Cruz — 7 items`)
+
+    // Fri — Ana morning, Carlo afternoon, Maria Cruz evening
+    const w1Fri = prevWeekDays[4]
+    const w1FriMorning = await upsertShift(w1Fri, ShiftType.MORNING, seller1.id)
+    await prisma.shift.update({ where: { id: w1FriMorning.id }, data: { status: ShiftStatus.COMPLETED } })
+    const w1FriMorningClaim = await upsertClaim(w1FriMorning.id, seller1.id, seller1.id, ShiftClaimStatus.COMPLETED)
+
+    const w1FriAfternoon = await upsertShift(w1Fri, ShiftType.AFTERNOON, seller2.id)
+    await prisma.shift.update({ where: { id: w1FriAfternoon.id }, data: { status: ShiftStatus.COMPLETED } })
+    const w1FriAfternoonClaim = await upsertClaim(w1FriAfternoon.id, seller2.id, seller2.id, ShiftClaimStatus.COMPLETED)
+
+    const w1FriEvening = await upsertShift(w1Fri, ShiftType.EVENING, seller3.id)
+    await prisma.shift.update({ where: { id: w1FriEvening.id }, data: { status: ShiftStatus.COMPLETED } })
+    const w1FriEveningClaim = await upsertClaim(w1FriEvening.id, seller3.id, seller3.id, ShiftClaimStatus.COMPLETED)
+
+    // Fri Morning — Ana: 5 items → ₱1,294
+    await addItem(w1FriMorningClaim.id, buyers["Liza Bautista"], "Outerwear", 399, Platform.SHOPEE, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1FriMorningClaim.id, buyers["Liza Bautista"], "Dresses", 299, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1FriMorningClaim.id, buyers["Ben Torres"], "Bags", 299, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1FriMorningClaim.id, buyers["Carlo Villanueva"], "Shoes", 249, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1FriMorningClaim.id, buyers["Carlo Villanueva"], "Tops", 149, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    console.log(`✅ W1 Fri Morning — Ana — 5 items`)
+
+    // Fri Afternoon — Carlo: bundle + 4 items → ₱1,547
+    await addBundle(w1FriAfternoonClaim.id, buyers["Maria Santos"], 2, ["Tops", "Bottoms"], Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1FriAfternoonClaim.id, buyers["Maria Santos"], "Accessories", 149, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1FriAfternoonClaim.id, buyers["Jenny Ramos"], "Outerwear", 399, Platform.TIKTOK, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1FriAfternoonClaim.id, buyers["Jenny Ramos"], "Dresses", 249, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    console.log(`✅ W1 Fri Afternoon — Carlo — bundle + 4 items`)
+
+    // Fri Evening — Maria Cruz: 5 items → ₱1,395
+    await addItem(w1FriEveningClaim.id, buyers["Mark Aquino"], "Outerwear", 499, Platform.FACEBOOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1FriEveningClaim.id, buyers["Mark Aquino"], "Bags", 299, Platform.FACEBOOK, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1FriEveningClaim.id, buyers["Ana Reyes"], "Shoes", 349, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1FriEveningClaim.id, buyers["Pedro Garcia"], "Dresses", 149, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1FriEveningClaim.id, buyers["Liza Bautista"], "Tops", 99, Platform.FACEBOOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    console.log(`✅ W1 Fri Evening — Maria Cruz — 5 items`)
+
+    // Sat — Carlo morning (backup on unassigned), Ana afternoon
+    const w1Sat = prevWeekDays[5]
+    const w1SatMorning = await upsertShift(w1Sat, ShiftType.MORNING)
+    await prisma.shift.update({ where: { id: w1SatMorning.id }, data: { status: ShiftStatus.COMPLETED } })
+    const w1SatMorningClaim = await upsertClaim(w1SatMorning.id, seller2.id, null, ShiftClaimStatus.COMPLETED, true)
+
+    const w1SatAfternoon = await upsertShift(w1Sat, ShiftType.AFTERNOON, seller1.id)
+    await prisma.shift.update({ where: { id: w1SatAfternoon.id }, data: { status: ShiftStatus.COMPLETED } })
+    const w1SatAfternoonClaim = await upsertClaim(w1SatAfternoon.id, seller1.id, seller1.id, ShiftClaimStatus.COMPLETED)
+
+    // Sat Morning — Carlo: 6 items → ₱1,544
+    await addItem(w1SatMorningClaim.id, buyers["Rosa Mendoza"], "Outerwear", 399, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1SatMorningClaim.id, buyers["Rosa Mendoza"], "Dresses", 299, Platform.SHOPEE, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1SatMorningClaim.id, buyers["Carlo Villanueva"], "Bags", 299, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1SatMorningClaim.id, buyers["Juan dela Cruz"], "Shoes", 299, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1SatMorningClaim.id, buyers["Ben Torres"], "Bottoms", 199, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1SatMorningClaim.id, buyers["Ana Reyes"], "Tops", 149, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    console.log(`✅ W1 Sat Morning — Carlo (backup) — 6 items`)
+
+    // Sat Afternoon — Ana: 5 items → ₱1,344
+    await addItem(w1SatAfternoonClaim.id, buyers["Jenny Ramos"], "Outerwear", 499, Platform.SHOPEE, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1SatAfternoonClaim.id, buyers["Jenny Ramos"], "Bags", 299, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1SatAfternoonClaim.id, buyers["Liza Bautista"], "Shoes", 299, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1SatAfternoonClaim.id, buyers["Pedro Garcia"], "Dresses", 199, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w1SatAfternoonClaim.id, buyers["Mark Aquino"], "Accessories", 99, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    console.log(`✅ W1 Sat Afternoon — Ana — 5 items`)
+
+    // ── WEEK 2 (current week) — mix of COMPLETED and PENDING ──────────────────
+
+    // Mon — Ana morning, Carlo afternoon
+    const w2Mon = currentWeekDays[0]
+    const w2MonMorning = await upsertShift(w2Mon, ShiftType.MORNING, seller1.id)
+    await prisma.shift.update({ where: { id: w2MonMorning.id }, data: { status: ShiftStatus.COMPLETED } })
+    const w2MonMorningClaim = await upsertClaim(w2MonMorning.id, seller1.id, seller1.id, ShiftClaimStatus.COMPLETED)
+
+    const w2MonAfternoon = await upsertShift(w2Mon, ShiftType.AFTERNOON, seller2.id)
+    await prisma.shift.update({ where: { id: w2MonAfternoon.id }, data: { status: ShiftStatus.ACTIVE } })
+    const w2MonAfternoonClaim = await upsertClaim(w2MonAfternoon.id, seller2.id, seller2.id)
+
+    // Mon Morning — Ana: 5 items → ₱1,244
+    await addItem(w2MonMorningClaim.id, buyers["Maria Santos"], "Outerwear", 499, Platform.SHOPEE, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w2MonMorningClaim.id, buyers["Maria Santos"], "Bags", 299, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w2MonMorningClaim.id, buyers["Juan dela Cruz"], "Dresses", 249, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w2MonMorningClaim.id, buyers["Ana Reyes"], "Shoes", 199, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w2MonMorningClaim.id, buyers["Carlo Villanueva"], "Tops", 149, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    console.log(`✅ W2 Mon Morning — Ana — 5 items (SOLD_CONFIRMED)`)
+
+    // Mon Afternoon — Carlo: pending reconciliation
+    await addItem(w2MonAfternoonClaim.id, buyers["Rosa Mendoza"], "Dresses", 349, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.COMPLETED)
+    await addItem(w2MonAfternoonClaim.id, buyers["Rosa Mendoza"], "Accessories", 149, Platform.SHOPEE, PaymentType.PREPAID, 50, ItemStatus.COMPLETED)
+    await addItem(w2MonAfternoonClaim.id, buyers["Ben Torres"], "Bags", 299, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.COMPLETED)
+    await addItem(w2MonAfternoonClaim.id, buyers["Liza Bautista"], "Shoes", 299, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.COMPLETED)
+    await addItem(w2MonAfternoonClaim.id, buyers["Mark Aquino"], "Outerwear", 399, Platform.SHOPEE, PaymentType.PREPAID, 50, ItemStatus.COMPLETED)
+    console.log(`✅ W2 Mon Afternoon — Carlo — 5 items (COMPLETED, pending reconciliation)`)
+
+    // Tue — Maria Cruz morning, Ana afternoon
+    const w2Tue = currentWeekDays[1]
+    const w2TueMorning = await upsertShift(w2Tue, ShiftType.MORNING, seller3.id)
+    await prisma.shift.update({ where: { id: w2TueMorning.id }, data: { status: ShiftStatus.COMPLETED } })
+    const w2TueMorningClaim = await upsertClaim(w2TueMorning.id, seller3.id, seller3.id, ShiftClaimStatus.COMPLETED)
+
+    const w2TueAfternoon = await upsertShift(w2Tue, ShiftType.AFTERNOON, seller1.id)
+    await prisma.shift.update({ where: { id: w2TueAfternoon.id }, data: { status: ShiftStatus.ACTIVE } })
+    const w2TueAfternoonClaim = await upsertClaim(w2TueAfternoon.id, seller1.id, seller1.id)
+
+    // Tue Morning — Maria Cruz: bundle + 4 items → ₱1,596
+    await addBundle(w2TueMorningClaim.id, buyers["Maria Santos"], 4, ["Bottoms", "Shoes"], Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w2TueMorningClaim.id, buyers["Juan dela Cruz"], "Outerwear", 399, Platform.SHOPEE, PaymentType.PREPAID, 50, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w2TueMorningClaim.id, buyers["Rosa Mendoza"], "Dresses", 349, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w2TueMorningClaim.id, buyers["Pedro Garcia"], "Bags", 299, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    await addItem(w2TueMorningClaim.id, buyers["Carlo Villanueva"], "Tops", 149, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.SOLD_CONFIRMED)
+    console.log(`✅ W2 Tue Morning — Maria Cruz — bundle + 4 items`)
+
+    // Tue Afternoon — Ana: large session → ₱2,094
+    await addItem(w2TueAfternoonClaim.id, buyers["Mark Aquino"], "Outerwear", 499, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.COMPLETED)
+    await addItem(w2TueAfternoonClaim.id, buyers["Mark Aquino"], "Bags", 299, Platform.SHOPEE, PaymentType.PREPAID, 50, ItemStatus.COMPLETED)
+    await addItem(w2TueAfternoonClaim.id, buyers["Jenny Ramos"], "Dresses", 349, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.COMPLETED)
+    await addItem(w2TueAfternoonClaim.id, buyers["Jenny Ramos"], "Shoes", 299, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.COMPLETED)
+    await addItem(w2TueAfternoonClaim.id, buyers["Liza Bautista"], "Outerwear", 399, Platform.SHOPEE, PaymentType.PREPAID, 50, ItemStatus.COMPLETED)
+    await addItem(w2TueAfternoonClaim.id, buyers["Ben Torres"], "Bottoms", 249, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.COMPLETED)
+    console.log(`✅ W2 Tue Afternoon — Ana — 6 items (COMPLETED)`)
+
+    // Wed — Carlo morning + Ana backup, Maria Cruz evening
+    const w2Wed = currentWeekDays[2]
+    const w2WedMorning = await upsertShift(w2Wed, ShiftType.MORNING, seller2.id)
+    await prisma.shift.update({ where: { id: w2WedMorning.id }, data: { status: ShiftStatus.ACTIVE } })
+    const w2WedMorningClaimCarlo = await upsertClaim(w2WedMorning.id, seller2.id, seller2.id)
+    const w2WedMorningClaimAna = await upsertClaim(w2WedMorning.id, seller1.id, seller2.id, ShiftClaimStatus.ACTIVE, false)
+
+    const w2WedEvening = await upsertShift(w2Wed, ShiftType.EVENING, seller3.id)
+    await prisma.shift.update({ where: { id: w2WedEvening.id }, data: { status: ShiftStatus.ACTIVE } })
+    const w2WedEveningClaim = await upsertClaim(w2WedEvening.id, seller3.id, seller3.id)
+
+    // Wed Morning — Carlo: 5 items (PENDING)
+    await addItem(w2WedMorningClaimCarlo.id, buyers["Maria Santos"], "Tops", 249, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.PENDING)
+    await addItem(w2WedMorningClaimCarlo.id, buyers["Maria Santos"], "Bottoms", 299, Platform.SHOPEE, PaymentType.PREPAID, 50, ItemStatus.PENDING)
+    await addItem(w2WedMorningClaimCarlo.id, buyers["Juan dela Cruz"], "Dresses", 349, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.PENDING)
+    await addItem(w2WedMorningClaimCarlo.id, buyers["Ana Reyes"], "Bags", 299, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.PENDING)
+    await addItem(w2WedMorningClaimCarlo.id, buyers["Pedro Garcia"], "Accessories", 99, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.PENDING)
+    console.log(`✅ W2 Wed Morning — Carlo — 5 items (PENDING)`)
+
+    // Wed Morning — Ana (backup): 4 items (PENDING)
+    await addItem(w2WedMorningClaimAna.id, buyers["Jenny Ramos"], "Outerwear", 399, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.PENDING)
+    await addItem(w2WedMorningClaimAna.id, buyers["Liza Bautista"], "Shoes", 299, Platform.TIKTOK, PaymentType.PREPAID, 50, ItemStatus.PENDING)
+    await addItem(w2WedMorningClaimAna.id, buyers["Ben Torres"], "Tops", 149, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.PENDING)
+    await addItem(w2WedMorningClaimAna.id, buyers["Carlo Villanueva"], "Dresses", 249, Platform.SHOPEE, PaymentType.COD, 0, ItemStatus.PENDING)
+    console.log(`✅ W2 Wed Morning — Ana (backup) — 4 items (PENDING)`)
+
+    // Wed Evening — Maria Cruz: 4 items → ₱1,296 (PENDING, triggers freebie)
+    await addItem(w2WedEveningClaim.id, buyers["Maria Santos"], "Outerwear", 499, Platform.FACEBOOK, PaymentType.COD, 0, ItemStatus.PENDING)
+    await addItem(w2WedEveningClaim.id, buyers["Maria Santos"], "Bags", 299, Platform.FACEBOOK, PaymentType.COD, 0, ItemStatus.PENDING)
+    await addItem(w2WedEveningClaim.id, buyers["Mark Aquino"], "Shoes", 299, Platform.FACEBOOK, PaymentType.PREPAID, 50, ItemStatus.PENDING)
+    await addItem(w2WedEveningClaim.id, buyers["Rosa Mendoza"], "Dresses", 199, Platform.TIKTOK, PaymentType.COD, 0, ItemStatus.PENDING)
+    console.log(`✅ W2 Wed Evening — Maria Cruz — 4 items (PENDING)`)
+
+    // Thu/Fri/Sat — open shifts assigned but not yet started
+    const w2Thu = currentWeekDays[3]
+    const w2Fri = currentWeekDays[4]
+    const w2Sat = currentWeekDays[5]
+    await upsertShift(w2Thu, ShiftType.MORNING, seller1.id)
+    await upsertShift(w2Thu, ShiftType.AFTERNOON, seller2.id)
+    await upsertShift(w2Fri, ShiftType.MORNING, seller1.id)
+    await upsertShift(w2Fri, ShiftType.AFTERNOON, seller3.id)
+    await upsertShift(w2Fri, ShiftType.EVENING, seller2.id)
+    await upsertShift(w2Sat, ShiftType.MORNING)
+    await upsertShift(w2Sat, ShiftType.AFTERNOON, seller1.id)
+
+    console.log(`✅ Thu–Sat open shifts created`)
 
     console.log("\n✨ Seed complete!")
 }
