@@ -6,7 +6,7 @@ import { seedDevelopment } from "./seeds/development"
 import { seedProduction } from "./seeds/production"
 
 const adapter = new PrismaPg({
-    connectionString: process.env.DIRECT_URL ?? process.env.DATABASE_URL,
+    connectionString: process.env.DATABASE_URL,
 })
 
 const prisma = new PrismaClient({ adapter })
