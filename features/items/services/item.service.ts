@@ -1,6 +1,7 @@
 // features/items/services/item.service.ts
 
 import { ItemStatus } from "@/app/generated/prisma/client"
+import { checkAndAutoTagBuyer } from "@/features/buyers/services/auto-tag.service"
 import type {
     AddBundleInput,
     AddItemInput,
@@ -94,8 +95,13 @@ export async function recalculateSaleTotals(saleId: string) {
             (sum, si) => sum + Number(si.priceAtSale) - Number(si.discountAmount), 0
         )
 
+    // Read freebie threshold from settings
+    const { getSettings } = await import("@/features/settings/services/setting.service")
+    const settings = await getSettings()
+    const freebieThreshold = settings.freebie_threshold
+
     const totalAmount = bundleTotal + unbundledTotal
-    const freebieCount = Math.floor(totalAmount / 800) + sale.manualFreebieBonus
+    const freebieCount = Math.floor(totalAmount / freebieThreshold) + sale.manualFreebieBonus
 
     // Snapshot commission from seller rate
     const shiftClaim = await prisma.shiftClaim.findUnique({
@@ -205,7 +211,6 @@ export async function addItem(input: AddItemInput) {
     await recalculateSaleTotals(sale.id)
 
     // Auto-tag frequent buyer
-    const { checkAndAutoTagBuyer } = await import("@/features/buyers/services/auto-tag.service")
     await checkAndAutoTagBuyer(input.buyerId)
 
     return prisma.item.findUnique({ where: { id: item.id }, select: ITEM_SELECT })
@@ -272,7 +277,6 @@ export async function addBundle(input: AddBundleInput) {
 
     await recalculateSaleTotals(sale.id)
 
-    const { checkAndAutoTagBuyer } = await import("@/features/buyers/services/auto-tag.service")
     await checkAndAutoTagBuyer(input.buyerId)
 
     return sale

@@ -2,101 +2,121 @@
 
 "use client"
 
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { useBuyers, useSearchBuyers } from "@/features/buyers"
-import { BuyerTagBadge } from "@/features/buyers/components/buyer-tag-badge"
-import Link from "next/link"
 import { useState } from "react"
+import Link from "next/link"
+import { useBuyers } from "@/features/buyers"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { DuplicateCleanupDialog } from "@/features/buyers/components/duplicate-cleanup-dialog"
+import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
+import { ShieldOffIcon, MergeIcon } from "lucide-react"
+import api from "@/lib/axios"
 
-export default function BuyersPage() {
+type DuplicateCluster = { id: string; name: string; saleCount: number }[]
+
+export default function AdminBuyersPage() {
     const [search, setSearch] = useState("")
-    const { data: allBuyers, isLoading: loadingAll } = useBuyers()
-    const { data: searchResults, isFetching: searching } = useSearchBuyers(search)
+    const debouncedSearch = useDebouncedValue(search, 300)
 
-    const buyers = search.length > 0 ? searchResults : allBuyers
-    const isLoading = search.length > 0 ? searching : loadingAll
+    const { data: buyers, isLoading } = useBuyers({ search: debouncedSearch || undefined })
+
+    const [showDuplicates, setShowDuplicates] = useState(false)
+    const [duplicateClusters, setDuplicateClusters] = useState<DuplicateCluster[]>([])
+    const [loadingDuplicates, setLoadingDuplicates] = useState(false)
+
+    async function handleFindDuplicates() {
+        setLoadingDuplicates(true)
+        try {
+            const { data } = await api.get<{ data: DuplicateCluster[] }>("/buyers/duplicates")
+            setDuplicateClusters(data.data)
+            setShowDuplicates(true)
+        } catch {
+            // silent fail — dialog won't open
+        } finally {
+            setLoadingDuplicates(false)
+        }
+    }
 
     return (
-        <div className="px-6 py-10 max-w-5xl mx-auto">
+        <div className="px-6 py-10 max-w-4xl mx-auto">
 
             <div className="flex items-center justify-between mb-6">
                 <div>
                     <h1 className="text-2xl font-semibold text-foreground font-heading">Buyers</h1>
                     <p className="text-sm text-muted-foreground mt-1">
-                        All customers who have purchased during live sessions.
+                        All customers across all live sessions.
                     </p>
                 </div>
-                <Button render={
-                    <Link href="/admin/buyer-tags">Manage tags</Link>
-                } variant="outline">
+                <Button
+                    variant="outline"
+                    onClick={handleFindDuplicates}
+                    disabled={loadingDuplicates}
+                >
+                    <MergeIcon className="w-4 h-4 mr-1.5" />
+                    {loadingDuplicates ? "Scanning…" : "Find duplicates"}
                 </Button>
             </div>
 
-            <div className="mb-4">
-                <Input
-                    placeholder="Search buyers by name…"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="max-w-sm"
-                />
-            </div>
+            <Input
+                placeholder="Search buyers…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="max-w-sm mb-4"
+            />
 
             {isLoading && (
                 <p className="text-sm text-muted-foreground">Loading buyers…</p>
             )}
 
-            {buyers && (
-                <div className="border border-border">
-                    <table className="w-full text-sm">
-                        <thead>
-                            <tr className="border-b border-border bg-muted/50">
-                                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Name</th>
-                                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Tags</th>
-                                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Added</th>
-                                <th className="px-4 py-3" />
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {buyers.length === 0 && (
-                                <tr>
-                                    <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
-                                        No buyers found.
-                                    </td>
-                                </tr>
-                            )}
-                            {buyers.map((buyer) => (
-                                <tr
-                                    key={buyer.id}
-                                    className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors"
-                                >
-                                    <td className="px-4 py-3 font-medium text-foreground">{buyer.name}</td>
-                                    <td className="px-4 py-3">
-                                        <div className="flex flex-wrap gap-1">
-                                            {buyer.tagAssignments?.length === 0 && (
-                                                <span className="text-muted-foreground">—</span>
-                                            )}
-                                            {buyer.tagAssignments?.map((a) => (
-                                                <BuyerTagBadge key={a.id} tag={a.tag} />
-                                            ))}
-                                        </div>
-                                    </td>
-                                    <td className="px-4 py-3 text-muted-foreground">
-                                        {new Date(buyer.createdAt).toLocaleDateString("en-PH")}
-                                    </td>
-                                    <td className="px-4 py-3 text-right">
-                                        <Button render={
-                                            <Link href={`/admin/buyers/${buyer.id}`}>View</Link>
-                                        } variant="ghost" size="sm">
-                                        </Button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+            {!isLoading && buyers?.length === 0 && (
+                <div className="border border-dashed border-border px-6 py-12 text-center text-sm text-muted-foreground">
+                    No buyers found.
                 </div>
             )}
 
+            <div className="border border-border">
+                {buyers?.map((buyer, i) => (
+                    <Link
+                        key={buyer.id}
+                        href={`/admin/buyers/${buyer.id}`}
+                        className={`flex items-center justify-between px-4 py-3 hover:bg-muted/20 transition-colors ${i !== buyers.length - 1 ? "border-b border-border" : ""
+                            }`}
+                    >
+                        <div>
+                            <div className="flex items-center gap-2">
+                                <p className="text-sm font-medium text-foreground">{buyer.name}</p>
+                                {buyer.isBlocked && (
+                                    <span className="inline-flex items-center gap-0.5 text-xs text-destructive border border-destructive/30 px-1.5 py-0.5">
+                                        <ShieldOffIcon className="w-2.5 h-2.5" />
+                                        Blocked
+                                    </span>
+                                )}
+                            </div>
+                            {buyer.tagAssignments && buyer.tagAssignments.length > 0 && (
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                    {buyer.tagAssignments.map((a) => (
+                                        <span
+                                            key={a.id}
+                                            className="text-xs px-1.5 py-0.5 bg-primary/10 text-primary border border-primary/20"
+                                        >
+                                            {a.tag.name}
+                                        </span>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                            {new Date(buyer.createdAt).toLocaleDateString("en-PH")}
+                        </p>
+                    </Link>
+                ))}
+            </div>
+
+            <DuplicateCleanupDialog
+                open={showDuplicates}
+                clusters={duplicateClusters}
+                onClose={() => setShowDuplicates(false)}
+            />
         </div>
     )
 }

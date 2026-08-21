@@ -4,8 +4,8 @@ import api from "@/lib/axios"
 import type { BuyerWithTags, SimilarBuyer } from "@/features/buyers"
 import type { CreateBuyerInput, UpdateBuyerInput, AssignTagInput } from "@/features/buyers"
 
-export async function getBuyers(): Promise<BuyerWithTags[]> {
-    const { data } = await api.get<{ data: BuyerWithTags[] }>("/buyers")
+export async function getBuyers(params?: { search?: string }): Promise<BuyerWithTags[]> {
+    const { data } = await api.get<{ data: BuyerWithTags[] }>("/buyers", { params })
     return data.data
 }
 

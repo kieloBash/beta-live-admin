@@ -17,10 +17,10 @@ import type { CreateBuyerInput, UpdateBuyerInput, AssignTagInput } from "@/featu
 
 const QUERY_KEY = "buyers"
 
-export function useBuyers() {
+export function useBuyers(params?: { search?: string }) {
     return useQuery({
-        queryKey: [QUERY_KEY],
-        queryFn: getBuyers,
+        queryKey: [QUERY_KEY, params],
+        queryFn: () => getBuyers(params),
     })
 }
 
