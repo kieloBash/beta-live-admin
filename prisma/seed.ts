@@ -176,7 +176,47 @@ async function main() {
         console.log(`✅ Buyer: ${buyer.name}`)
     }
 
-    // ─── Shifts & Claims ──────────────────────────────────────────────────────
+    // ─── Default Settings ────────────────────────────────────────────────────
+    console.log("\n⚙️  Seeding settings...")
+
+    const defaultSettings = [
+        // Freebie formula
+        { key: "freebie_threshold", value: "800" },
+
+        // Default PF discount
+        { key: "pf_discount_default", value: "50" },
+
+        // Shift windows (24-hour Manila time)
+        { key: "shift_morning_start", value: "5" },
+        { key: "shift_morning_end", value: "10" },
+        { key: "shift_afternoon_start", value: "11" },
+        { key: "shift_afternoon_end", value: "17" },
+        { key: "shift_evening_start", value: "18" },
+        { key: "shift_evening_end", value: "24" },
+
+        // Buyer duplicate warning similarity threshold (0–1)
+        { key: "buyer_similarity_threshold", value: "0.3" },
+
+        // Daily sales email
+        { key: "daily_email_enabled", value: "false" },
+        { key: "daily_email_recipients", value: "" },
+        { key: "daily_email_time", value: "23:59" },
+
+        // Copy message template
+        {
+            key: "copy_message_template",
+            value: `Hi [buyer]! 🛍️\n\nHere's your order summary:\n[items_detailed]\n\nTotal: [total]\nFreebies: [freebies]\nPayment: [payment]\nPlatform: [platform]\n\nThank you for your purchase! 💕`,
+        },
+    ]
+
+    for (const setting of defaultSettings) {
+        await prisma.setting.upsert({
+            where: { key: setting.key },
+            update: {},
+            create: setting,
+        })
+        console.log(`✅ Setting: ${setting.key}`)
+    }
     console.log("\n📅 Seeding shifts...")
 
     const today = new Date()

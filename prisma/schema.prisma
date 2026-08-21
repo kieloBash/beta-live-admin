@@ -214,3 +214,9 @@ model AppliedBundleItem {
   appliedBundle   AppliedBundle @relation(fields: [appliedBundleId], references: [id], onDelete: Cascade)
   saleItem        SaleItem      @relation(fields: [saleItemId], references: [id], onDelete: Cascade)
 }
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

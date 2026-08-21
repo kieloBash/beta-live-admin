@@ -17,6 +17,7 @@ import {
     BarChart2Icon,
     LogOutIcon,
     RadioIcon,
+    SettingsIcon,
 } from "lucide-react"
 
 const NAV_ITEMS = [
@@ -28,6 +29,7 @@ const NAV_ITEMS = [
     { label: "Shifts", href: "/admin/shifts", icon: ClipboardListIcon, showAlert: true },
     { label: "Items", href: "/admin/items", icon: RadioIcon },
     { label: "Sales", href: "/admin/sales", icon: BarChart2Icon },
+    { label: "Settings", href: "/admin/settings", icon: SettingsIcon },
 ]
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

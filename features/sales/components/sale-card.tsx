@@ -6,6 +6,7 @@ import { useState } from "react"
 import type { SaleRow } from "@/features/sales"
 import { FreebieCounter } from "./freebie-counter"
 import { VoidSaleDialog } from "./void-sale-dialog"
+import { CopyMessageButton } from "./copy-message-button"
 import { ItemStatusBadge } from "@/features/items/components/item-status-badge"
 import { Button } from "@/components/ui/button"
 import { ChevronDownIcon, ChevronUpIcon, Trash2Icon } from "lucide-react"
@@ -50,7 +51,7 @@ export function SaleCard({ sale, showVoid }: Props) {
                         {new Date(sale.shiftClaim.shift.date).toLocaleDateString("en-PH")}
                     </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
                     <div className="text-right">
                         <p className="text-sm font-bold text-foreground">
                             ₱{Number(sale.totalAmount).toLocaleString("en-PH")}
@@ -60,6 +61,7 @@ export function SaleCard({ sale, showVoid }: Props) {
                             {sale.freebieCount > 0 && ` · ${sale.freebieCount} freebie${sale.freebieCount !== 1 ? "s" : ""}`}
                         </p>
                     </div>
+                    <CopyMessageButton sale={sale} />
                     {showVoid && (
                         <Button
                             variant="ghost"
