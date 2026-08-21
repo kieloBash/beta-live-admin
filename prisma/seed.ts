@@ -30,6 +30,21 @@ async function main() {
     })
     console.log(`✅ Admin: ${admin.email}`)
 
+    const assistantHash = await bcrypt.hash("assistant123", 12)
+    const assistant = await prisma.user.upsert({
+        where: { email: "assistant@liveadmin.com" },
+        update: {},
+        create: {
+            name: "Assistant Owner",
+            username: "assistant",
+            email: "assistant@liveadmin.com",
+            passwordHash: assistantHash,
+            role: Role.ASSISTANT_OWNER,
+            isActive: true,
+        },
+    })
+    console.log(`✅ Assistant Owner: ${assistant.email}`)
+
     const sellerHash = await bcrypt.hash("seller123", 12)
 
     const seller1 = await prisma.user.upsert({

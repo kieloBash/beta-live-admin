@@ -1,80 +1,41 @@
-"use client"
-
 // app/(protected)/admin/layout.tsx
 
-import { useAuthStore } from "@/features/auth"
-import { cn } from "@/lib/utils"
-import {
-    BarChart2Icon,
-    ClipboardListIcon,
-    LayoutDashboardIcon,
-    LogOutIcon,
-    PackageIcon,
-    RadioIcon,
-    ShoppingBagIcon,
-    TagIcon,
-    UsersIcon,
-} from "lucide-react"
+"use client"
+
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
+import { useAuthStore } from "@/features/auth"
+import { useShiftAlertCount } from "@/features/shifts"
+import { cn } from "@/lib/utils"
+import {
+    LayoutDashboardIcon,
+    UsersIcon,
+    TagIcon,
+    PackageIcon,
+    ShoppingBagIcon,
+    ClipboardListIcon,
+    BarChart2Icon,
+    LogOutIcon,
+    RadioIcon,
+} from "lucide-react"
 
 const NAV_ITEMS = [
-    {
-        label: "Dashboard",
-        href: "/admin/dashboard",
-        icon: LayoutDashboardIcon,
-    },
-    {
-        label: "Users",
-        href: "/admin/users",
-        icon: UsersIcon,
-    },
-    {
-        label: "Catalog",
-        href: "/admin/catalog",
-        icon: PackageIcon,
-    },
-    {
-        label: "Buyers",
-        href: "/admin/buyers",
-        icon: ShoppingBagIcon,
-    },
-    {
-        label: "Buyer Tags",
-        href: "/admin/buyer-tags",
-        icon: TagIcon,
-    },
-    {
-        label: "Shifts",
-        href: "/admin/shifts",
-        icon: ClipboardListIcon,
-    },
-    {
-        label: "Live Sessions",
-        href: "/admin/live-sessions",
-        icon: RadioIcon,
-    },
-    {
-        label: "Items",
-        href: "/admin/items",
-        icon: PackageIcon,
-    },
-    {
-        label: "Sales",
-        href: "/admin/sales",
-        icon: BarChart2Icon,
-    },
+    { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboardIcon },
+    { label: "Users", href: "/admin/users", icon: UsersIcon },
+    { label: "Catalog", href: "/admin/catalog", icon: PackageIcon },
+    { label: "Buyers", href: "/admin/buyers", icon: ShoppingBagIcon },
+    { label: "Buyer Tags", href: "/admin/buyer-tags", icon: TagIcon },
+    { label: "Shifts", href: "/admin/shifts", icon: ClipboardListIcon, showAlert: true },
+    { label: "Items", href: "/admin/items", icon: RadioIcon },
+    { label: "Sales", href: "/admin/sales", icon: BarChart2Icon },
 ]
 
-export default function AdminLayout({
-    children,
-}: {
-    children: React.ReactNode
-}) {
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
     const pathname = usePathname()
     const router = useRouter()
     const user = useAuthStore((s) => s.user)
     const clearAuth = useAuthStore((s) => s.clearAuth)
+    const { data: alertCount } = useShiftAlertCount()
 
     async function handleSignOut() {
         await clearAuth()
@@ -84,10 +45,7 @@ export default function AdminLayout({
     return (
         <div className="flex min-h-screen bg-background">
 
-            {/* Sidebar */}
             <aside className="w-56 shrink-0 border-r border-border flex flex-col bg-sidebar">
-
-                {/* Brand */}
                 <div className="px-4 py-5 border-b border-sidebar-border">
                     <p className="text-xs uppercase tracking-widest text-sidebar-foreground/50 font-heading">
                         LiveAdmin
@@ -97,13 +55,11 @@ export default function AdminLayout({
                     </p>
                 </div>
 
-                {/* Nav */}
                 <nav className="flex-1 px-2 py-4 space-y-0.5 overflow-y-auto">
                     {NAV_ITEMS.map((item) => {
                         const isActive =
                             pathname === item.href || pathname.startsWith(item.href + "/")
                         const Icon = item.icon
-
                         return (
                             <Link
                                 key={item.href}
@@ -116,13 +72,17 @@ export default function AdminLayout({
                                 )}
                             >
                                 <Icon className="w-4 h-4 shrink-0" />
-                                {item.label}
+                                <span className="flex-1">{item.label}</span>
+                                {item.showAlert && alertCount && alertCount > 0 ? (
+                                    <span className="inline-flex items-center justify-center w-4 h-4 text-[10px] font-bold bg-destructive text-white rounded-full">
+                                        {alertCount > 9 ? "9+" : alertCount}
+                                    </span>
+                                ) : null}
                             </Link>
                         )
                     })}
                 </nav>
 
-                {/* User + sign out */}
                 <div className="border-t border-sidebar-border px-4 py-4">
                     <p className="text-sm font-medium text-sidebar-foreground truncate">
                         {user?.name}
@@ -139,10 +99,8 @@ export default function AdminLayout({
                         Sign out
                     </button>
                 </div>
-
             </aside>
 
-            {/* Main content */}
             <main className="flex-1 overflow-y-auto">
                 {children}
             </main>

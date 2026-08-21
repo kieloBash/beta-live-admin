@@ -1,9 +1,15 @@
+// features/auth/hooks/use-auth.ts
 "use client"
+import type { LoginInput } from "@/features/auth"
+import { login, useAuthStore } from "@/features/auth"
 import { useMutation } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
-import { login } from "@/features/auth"
-import { useAuthStore } from "@/features/auth"
-import type { LoginInput } from "@/features/auth"
+
+const ROLE_DEFAULTS: Record<string, string> = {
+    ADMIN: "/admin/dashboard",
+    SELLER: "/seller/live",
+    ASSISTANT_OWNER: "/assistant/shifts",
+}
 
 export function useLogin() {
     const router = useRouter()
@@ -14,7 +20,8 @@ export function useLogin() {
         onSuccess: (response) => {
             const { token, user } = response.data
             setAuth(user, token)
-            router.push("/admin/dashboard")
+            const dest = ROLE_DEFAULTS[user.role] ?? "/login"
+            router.push(dest)
         },
     })
 }
