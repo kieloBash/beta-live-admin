@@ -17,6 +17,7 @@ import type {
     UpdateShiftInput,
     ClaimShiftInput,
 } from "@/features/shifts"
+import { toast } from "sonner";
 
 const QUERY_KEY = "shifts"
 
@@ -101,6 +102,10 @@ export function useRemoveClaim(shiftId: string) {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: [QUERY_KEY] })
             queryClient.invalidateQueries({ queryKey: [QUERY_KEY, "alerts"] })
+        },
+        onError(error, variables, onMutateResult, context) {
+            const message = (error as any).response.data.error
+            toast.error(message)
         },
     })
 }

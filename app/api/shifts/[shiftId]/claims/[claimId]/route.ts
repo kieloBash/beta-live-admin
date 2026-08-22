@@ -34,10 +34,15 @@ export async function DELETE(
         const { shiftId, claimId } = await params
         await removeClaim(shiftId, claimId)
         return NextResponse.json({ data: null }, { status: 200 })
-    } catch (error) {
+    } catch (error: any) {
         if (error instanceof NextResponse) return error
-        const message = error instanceof Error ? error.message : "Something went wrong"
+        let message = error instanceof Error ? error.message : "Something went wrong"
         const status = message === "Shift claim not found" ? 404 : 500
+        if (error.code === 'P2003') {
+            message = "Can not delete claim because the seller has already added invoices!"
+        }
+        console.log(error.code)
+        console.log(message)
         return NextResponse.json({ error: message }, { status })
     }
 }

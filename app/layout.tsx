@@ -2,6 +2,7 @@ import { Roboto, Public_Sans } from "next/font/google"
 import "./globals.css"
 import { cn } from "@/lib/utils"
 import { QueryProvider } from "@/providers/query-provider"
+import { Toaster } from "@/components/ui/sonner"
 
 const publicSansHeading = Public_Sans({
   subsets: ["latin"],
@@ -29,6 +30,7 @@ export default function RootLayout({
     >
       <body>
         <QueryProvider>{children}</QueryProvider>
+        <Toaster />
       </body>
     </html>
   )
