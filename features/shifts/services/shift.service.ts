@@ -82,11 +82,11 @@ export async function getShifts(params?: {
     })
 
     // Lazy auto-complete expired shifts
-    for (const shift of shifts) {
-        if (shift.status !== ShiftStatus.COMPLETED) {
-            await autoCompleteIfExpired(shift.id, shift.date)
-        }
-    }
+    // for (const shift of shifts) {
+    //     if (shift.status !== ShiftStatus.COMPLETED) {
+    //         await autoCompleteIfExpired(shift.id, shift.date)
+    //     }
+    // }
 
     return shifts
 }
@@ -99,9 +99,9 @@ export async function getShiftById(id: string) {
 
     if (!shift) throw new Error("Shift not found")
 
-    if (shift.status !== ShiftStatus.COMPLETED) {
-        await autoCompleteIfExpired(shift.id, shift.date)
-    }
+    // if (shift.status !== ShiftStatus.COMPLETED) {
+    //     await autoCompleteIfExpired(shift.id, shift.date)
+    // }
 
     return prisma.shift.findUnique({ where: { id }, select: SHIFT_SELECT })
 }
