@@ -19,7 +19,7 @@ const NAV_ITEMS = [
     { label: "Shifts", href: "/seller/shifts", icon: ClipboardListIcon },
     { label: "Live", href: "/seller/live", icon: RadioIcon, primary: true },
     { label: "Sales", href: "/seller/sales", icon: ReceiptIcon },
-    { label: "Leaderboard", href: "/seller/leaderboard", icon: TrophyIcon },
+    { label: "Bulk", href: "/seller/bulk", icon: TrophyIcon },
 ]
 
 function BottomTab({ href, icon: Icon, label, primary }: {

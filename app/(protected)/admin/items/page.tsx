@@ -35,7 +35,7 @@ const STATUS_TABS: { value: ItemStatus; label: string }[] = [
     { value: "SOLD_CONFIRMED", label: "Confirmed" },
     { value: "JOYJOY", label: "JoyJoy" },
     { value: "RETURNED_TO_SELLER", label: "Returned" },
-    { value: "PENDING", label: "Pending" },
+    // { value: "PENDING", label: "Pending" },
 ]
 
 function StatusTabs({ value, onChange, counts }: {

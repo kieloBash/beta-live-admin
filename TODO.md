@@ -4,3 +4,4 @@
 4. shoud have a prompt when adding sales on a future live; this can be considered as reserved for that seller, but should notify the admin of this
 5. Should removing a backup claim also notify the seller somehow (out of scope / API already handles it), or just silently remove?
 6. Bulk adding of sales, this is for the purpose of having to add a sale after a live session, so seller can add sales in bulk much more faster, I want to also have a summary when creating, either adding via the website or importing a csv file
+7. Showing of returned/joyjoy for payroll

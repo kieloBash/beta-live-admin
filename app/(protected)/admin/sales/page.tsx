@@ -31,7 +31,7 @@ const PLATFORM_LABELS: Record<string, string> = {
 
 const ITEM_STATUS_OPTIONS = [
     { value: "all", label: "All items" },
-    { value: "PENDING", label: "Pending items" },
+    // { value: "PENDING", label: "Pending items" },
     { value: "COMPLETED", label: "Completed items" },
     { value: "SOLD_CONFIRMED", label: "Sold Confirmed" },
     { value: "JOYJOY", label: "JoyJoy" },

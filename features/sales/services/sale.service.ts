@@ -346,7 +346,7 @@ export async function voidSale(id: string) {
     const itemIds = sale.saleItems.map((si) => si.itemId)
     await prisma.item.updateMany({
         where: { id: { in: itemIds } },
-        data: { status: ItemStatus.PENDING },
+        data: { status: ItemStatus.COMPLETED },
     })
 
     return prisma.sale.update({

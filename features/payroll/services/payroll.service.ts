@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma"
 import { manilaDayRangeUtc } from "@/lib/utils/timezone"
 import { findBracketForAvgSales } from "@/features/commission-brackets/services/commission-bracket.service"
 import type { PayrollSummary, PayrollEntry } from "@/features/payroll/types/payroll.types"
+import { ItemStatus } from "@/app/generated/prisma/enums"
 
 export async function getPayroll(params: {
     dateFrom: string
@@ -33,7 +34,10 @@ export async function getPayroll(params: {
             },
             shift: { select: { date: true, shiftType: true } },
             sales: {
-                where: { isVoided: false },
+                where: {
+                    isVoided: false,
+                    saleItems: { some: { item: { status: ItemStatus.SOLD_CONFIRMED } } } //only compute the commission based on their solde confirmed
+                },
                 select: {
                     id: true,
                     totalAmount: true,

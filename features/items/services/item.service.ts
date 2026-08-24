@@ -191,7 +191,7 @@ export async function addItem(input: AddItemInput) {
             name: category.name,
             categoryId: input.categoryId,
             platform: input.platform,
-            status: ItemStatus.PENDING,
+            status: ItemStatus.COMPLETED,
             shiftClaimId: input.shiftClaimId,
             notes: input.notes ?? null,
         },
@@ -239,7 +239,7 @@ export async function addBundle(input: AddBundleInput) {
                 name: category.name,
                 categoryId: input.categoryIds[i],
                 platform: input.platform,
-                status: ItemStatus.PENDING,
+                status: ItemStatus.COMPLETED,
                 shiftClaimId: input.shiftClaimId,
             },
         })
@@ -313,7 +313,7 @@ export async function reAddItem(itemId: string, input: ReAddItemInput) {
 
     await prisma.item.update({
         where: { id: itemId },
-        data: { status: ItemStatus.PENDING, shiftClaimId: input.shiftClaimId, platform: input.platform },
+        data: { status: ItemStatus.COMPLETED, shiftClaimId: input.shiftClaimId, platform: input.platform },
     })
 
     const prevSaleItem = await prisma.saleItem.findFirst({ where: { itemId } })
