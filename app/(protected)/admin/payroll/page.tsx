@@ -232,100 +232,55 @@ export default function AdminPayrollPage() {
                                     <table className="w-full text-sm">
                                         <thead>
                                             <tr className="border-b border-border bg-muted/30">
-                                                <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">
-                                                    Date
-                                                </th>
-                                                <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">
-                                                    Shift
-                                                </th>
-                                                <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">
-                                                    Items
-                                                </th>
-                                                <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">
-                                                    Revenue
-                                                </th>
+                                                <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">Date</th>
+                                                <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">Shift</th>
+                                                <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">Items</th>
+                                                <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">Revenue</th>
+                                                <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">Confirmed</th>
+                                                <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">JoyJoy</th>
+                                                <th className="text-left px-4 py-2 text-xs font-medium text-muted-foreground">Returned</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             {entry.shifts.map((shift) => (
-                                                <tr
-                                                    key={shift.claimId}
-                                                    className="border-b border-border last:border-0 hover:bg-muted/10"
-                                                >
-                                                    <td className="px-4 py-2.5 text-foreground">
-                                                        {shift.date}
-                                                    </td>
+                                                <tr key={shift.claimId} className="border-b border-border last:border-0 hover:bg-muted/10">
+                                                    <td className="px-4 py-2.5">{shift.date}</td>
                                                     <td className="px-4 py-2.5 text-muted-foreground capitalize">
-                                                        {shift.shiftType.charAt(0) +
-                                                            shift.shiftType.slice(1).toLowerCase()}
+                                                        {shift.shiftType.charAt(0) + shift.shiftType.slice(1).toLowerCase()}
                                                     </td>
-                                                    <td className="px-4 py-2.5 text-foreground">
-                                                        {shift.itemCount}
-                                                    </td>
-                                                    <td className="px-4 py-2.5 font-medium text-foreground">
-                                                        {fmt(shift.revenue)}
-                                                    </td>
+                                                    <td className="px-4 py-2.5 text-foreground">{shift.itemCount}</td>
+                                                    <td className="px-4 py-2.5 font-medium">{fmt(shift.revenue)}</td>
+                                                    <td className="px-4 py-2.5 text-green-600 font-medium">{fmt(shift.confirmedRevenue)}</td>
+                                                    <td className="px-4 py-2.5 text-amber-600">{shift.joyJoyRevenue > 0 ? fmt(shift.joyJoyRevenue) : "—"}</td>
+                                                    <td className="px-4 py-2.5 text-destructive">{shift.returnedRevenue > 0 ? fmt(shift.returnedRevenue) : "—"}</td>
                                                 </tr>
                                             ))}
                                         </tbody>
-
-                                        {/* Pay computation */}
                                         <tfoot>
                                             <tr className="border-t border-border bg-muted/20">
-                                                <td
-                                                    colSpan={3}
-                                                    className="px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide"
-                                                >
-                                                    Subtotal revenue
-                                                </td>
-                                                <td className="px-4 py-2 font-bold text-foreground">
-                                                    {fmt(entry.totalRevenue)}
-                                                </td>
+                                                <td colSpan={3} className="px-4 py-2 text-xs font-semibold text-muted-foreground uppercase">Total revenue</td>
+                                                <td className="px-4 py-2 font-bold">{fmt(entry.totalRevenue)}</td>
+                                                <td className="px-4 py-2 font-bold text-green-600">{fmt(entry.confirmedRevenue)}</td>
+                                                <td className="px-4 py-2 text-amber-600 font-medium">{entry.joyJoyRevenue > 0 ? `-${fmt(entry.joyJoyRevenue)}` : "—"}</td>
+                                                <td className="px-4 py-2 text-destructive font-medium">{entry.returnedRevenue > 0 ? `-${fmt(entry.returnedRevenue)}` : "—"}</td>
                                             </tr>
                                             <tr className="bg-muted/10">
-                                                <td
-                                                    colSpan={3}
-                                                    className="px-4 py-2 text-xs font-medium text-muted-foreground"
-                                                >
-                                                    Base pay ({entry.shiftsWorked} shifts × {fmt(dailyRate)})
+                                                <td colSpan={4} className="px-4 py-2 text-xs font-medium text-muted-foreground">
+                                                    Commission base: confirmed revenue only ({fmt(entry.confirmedRevenue)})
                                                 </td>
-                                                <td className="px-4 py-2 font-semibold text-foreground">
-                                                    {fmt(entry.basePay)}
-                                                </td>
+                                                <td colSpan={3} className="px-4 py-2 font-semibold">{fmt(entry.commissionAmount)} ({(entry.commissionRate * 100).toFixed(2)}%)</td>
                                             </tr>
                                             <tr className="bg-muted/10">
-                                                <td
-                                                    colSpan={3}
-                                                    className="px-4 py-2 text-xs font-medium text-muted-foreground"
-                                                >
-                                                    Commission ({(entry.commissionRate * 100).toFixed(2)}% of{" "}
-                                                    {fmt(entry.totalRevenue)})
-                                                </td>
-                                                <td className="px-4 py-2 font-semibold text-foreground">
-                                                    {fmt(entry.commissionAmount)}
-                                                </td>
+                                                <td colSpan={4} className="px-4 py-2 text-xs font-medium text-muted-foreground">Base pay ({entry.shiftsWorked} × {fmt(dailyRate)})</td>
+                                                <td colSpan={3} className="px-4 py-2 font-semibold">{fmt(entry.basePay)}</td>
                                             </tr>
                                             <tr className="bg-muted/10">
-                                                <td
-                                                    colSpan={3}
-                                                    className="px-4 py-2 text-xs font-medium text-muted-foreground"
-                                                >
-                                                    Cash bonus (bracket: {entry.bracketLabel})
-                                                </td>
-                                                <td className="px-4 py-2 font-semibold text-foreground">
-                                                    {fmt(entry.cashBonus)}
-                                                </td>
+                                                <td colSpan={4} className="px-4 py-2 text-xs font-medium text-muted-foreground">Cash bonus</td>
+                                                <td colSpan={3} className="px-4 py-2 font-semibold">{fmt(entry.cashBonus)}</td>
                                             </tr>
                                             <tr className="border-t-2 border-border bg-primary/5">
-                                                <td
-                                                    colSpan={3}
-                                                    className="px-4 py-3 font-bold text-foreground"
-                                                >
-                                                    Total payable
-                                                </td>
-                                                <td className="px-4 py-3 font-bold text-primary text-base">
-                                                    {fmt(entry.totalPay)}
-                                                </td>
+                                                <td colSpan={4} className="px-4 py-3 font-bold text-foreground">Total payable</td>
+                                                <td colSpan={3} className="px-4 py-3 font-bold text-primary text-base">{fmt(entry.totalPay)}</td>
                                             </tr>
                                         </tfoot>
                                     </table>

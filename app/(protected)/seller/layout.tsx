@@ -1,25 +1,29 @@
 "use client"
 
-import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
-import { motion, AnimatePresence } from "framer-motion"
 import { useAuthStore } from "@/features/auth"
 import { cn } from "@/lib/utils"
+import { AnimatePresence, motion } from "framer-motion"
 import {
-    LayoutDashboardIcon,
-    RadioIcon,
     ClipboardListIcon,
-    TrophyIcon,
-    ReceiptIcon,
+    LayoutDashboardIcon,
     LogOutIcon,
+    PlusSquareIcon,
+    RadioIcon,
+    ReceiptIcon,
+    TrophyIcon,
+    WalletIcon,
 } from "lucide-react"
+import Link from "next/link"
+import { usePathname, useRouter } from "next/navigation"
 
 const NAV_ITEMS = [
     { label: "Dashboard", href: "/seller/dashboard", icon: LayoutDashboardIcon },
+    { label: "Live", href: "/seller/live", icon: RadioIcon },
     { label: "Shifts", href: "/seller/shifts", icon: ClipboardListIcon },
-    { label: "Live", href: "/seller/live", icon: RadioIcon, primary: true },
-    { label: "Sales", href: "/seller/sales", icon: ReceiptIcon },
-    { label: "Bulk", href: "/seller/bulk", icon: TrophyIcon },
+    { label: "Bulk Add", href: "/seller/bulk", icon: PlusSquareIcon },
+    { label: "My Sales", href: "/seller/sales", icon: ReceiptIcon },
+    { label: "My Payroll", href: "/seller/payroll", icon: WalletIcon },
+    { label: "Leaderboard", href: "/seller/leaderboard", icon: TrophyIcon },
 ]
 
 function BottomTab({ href, icon: Icon, label, primary }: {

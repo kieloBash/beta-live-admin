@@ -5,7 +5,11 @@ export type PayrollShiftRow = {
     date: string
     shiftType: string
     revenue: number
+    confirmedRevenue: number
+    joyJoyRevenue: number
+    returnedRevenue: number
     itemCount: number
+    confirmedCount: number
 }
 
 export type PayrollEntry = {
@@ -18,7 +22,11 @@ export type PayrollEntry = {
     }
     shiftsWorked: number
     itemsSold: number
+    confirmedItems: number
     totalRevenue: number
+    confirmedRevenue: number
+    joyJoyRevenue: number
+    returnedRevenue: number
     avgSalesPerShift: number
     basePay: number
     commissionRate: number

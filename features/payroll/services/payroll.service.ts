@@ -4,7 +4,6 @@ import prisma from "@/lib/prisma"
 import { manilaDayRangeUtc } from "@/lib/utils/timezone"
 import { findBracketForAvgSales } from "@/features/commission-brackets/services/commission-bracket.service"
 import type { PayrollSummary, PayrollEntry } from "@/features/payroll/types/payroll.types"
-import { ItemStatus } from "@/app/generated/prisma/enums"
 
 export async function getPayroll(params: {
     dateFrom: string
@@ -14,7 +13,7 @@ export async function getPayroll(params: {
     const [startUtc] = manilaDayRangeUtc(new Date(params.dateFrom))
     const [, endUtc] = manilaDayRangeUtc(new Date(params.dateTo))
 
-    // Fetch all shift claims in the date range
+    // Fetch all COMPLETED shift claims in the date range
     const claims = await prisma.shiftClaim.findMany({
         where: {
             shift: { date: { gte: startUtc, lte: endUtc } },
@@ -34,20 +33,23 @@ export async function getPayroll(params: {
             },
             shift: { select: { date: true, shiftType: true } },
             sales: {
-                where: {
-                    isVoided: false,
-                    saleItems: { some: { item: { status: ItemStatus.SOLD_CONFIRMED } } } //only compute the commission based on their solde confirmed
-                },
+                where: { isVoided: false },
                 select: {
                     id: true,
-                    totalAmount: true,
-                    saleItems: { select: { id: true } },
+                    saleItems: {
+                        select: {
+                            id: true,
+                            priceAtSale: true,
+                            discountAmount: true,
+                            item: { select: { status: true } },
+                        },
+                    },
                 },
             },
         },
     })
 
-    // Group claims by seller
+    // Group by seller
     type SellerAccum = {
         seller: {
             id: string
@@ -61,10 +63,18 @@ export async function getPayroll(params: {
             date: string
             shiftType: string
             revenue: number
+            confirmedRevenue: number
+            joyJoyRevenue: number
+            returnedRevenue: number
             itemCount: number
+            confirmedCount: number
         }[]
         totalRevenue: number
+        confirmedRevenue: number
+        joyJoyRevenue: number
+        returnedRevenue: number
         totalItems: number
+        confirmedItems: number
     }
 
     const sellerMap = new Map<string, SellerAccum>()
@@ -84,28 +94,58 @@ export async function getPayroll(params: {
                 },
                 shifts: [],
                 totalRevenue: 0,
+                confirmedRevenue: 0,
+                joyJoyRevenue: 0,
+                returnedRevenue: 0,
                 totalItems: 0,
+                confirmedItems: 0,
             })
         }
 
         const entry = sellerMap.get(sellerId)!
-        const shiftRevenue = claim.sales.reduce(
-            (sum, s) => sum + Number(s.totalAmount), 0
-        )
-        const shiftItems = claim.sales.reduce(
-            (sum, s) => sum + s.saleItems.length, 0
-        )
+
+        let shiftRevenue = 0
+        let shiftConfirmed = 0
+        let shiftJoyJoy = 0
+        let shiftReturned = 0
+        let shiftItems = 0
+        let shiftConfirmedCount = 0
+
+        for (const sale of claim.sales) {
+            for (const si of sale.saleItems) {
+                const net = Number(si.priceAtSale) - Number(si.discountAmount)
+                shiftRevenue += net
+                shiftItems++
+
+                if (si.item.status === "SOLD_CONFIRMED") {
+                    shiftConfirmed += net
+                    shiftConfirmedCount++
+                } else if (si.item.status === "JOYJOY") {
+                    shiftJoyJoy += net
+                } else if (si.item.status === "RETURNED_TO_SELLER") {
+                    shiftReturned += net
+                }
+            }
+        }
 
         entry.shifts.push({
             claimId: claim.id,
             date: new Date(claim.shift.date).toLocaleDateString("en-PH"),
             shiftType: claim.shift.shiftType,
             revenue: shiftRevenue,
+            confirmedRevenue: shiftConfirmed,
+            joyJoyRevenue: shiftJoyJoy,
+            returnedRevenue: shiftReturned,
             itemCount: shiftItems,
+            confirmedCount: shiftConfirmedCount,
         })
 
         entry.totalRevenue += shiftRevenue
+        entry.confirmedRevenue += shiftConfirmed
+        entry.joyJoyRevenue += shiftJoyJoy
+        entry.returnedRevenue += shiftReturned
         entry.totalItems += shiftItems
+        entry.confirmedItems += shiftConfirmedCount
     }
 
     // Compute payroll per seller using brackets
@@ -114,22 +154,26 @@ export async function getPayroll(params: {
     for (const accum of sellerMap.values()) {
         const shiftsWorked = accum.shifts.length
         const totalRevenue = accum.totalRevenue
+        const confirmedRevenue = accum.confirmedRevenue
         const dailyRate = Number(accum.seller.dailyRate ?? 0)
         const basePay = shiftsWorked * dailyRate
 
-        // Avg revenue per shift → find bracket
-        const avgSalesPerShift = shiftsWorked > 0 ? totalRevenue / shiftsWorked : 0
+        // Commission is based on SOLD_CONFIRMED revenue only
+        const avgSalesPerShift = shiftsWorked > 0 ? confirmedRevenue / shiftsWorked : 0
         const { rate, cashBonus, bracket } = await findBracketForAvgSales(avgSalesPerShift)
 
-        // Commission = totalRevenue × bracket rate (not flat per-sale rate)
-        const commissionAmount = totalRevenue * rate
+        const commissionAmount = confirmedRevenue * rate
         const totalPay = basePay + commissionAmount + cashBonus
 
         entries.push({
             seller: accum.seller,
             shiftsWorked,
             itemsSold: accum.totalItems,
+            confirmedItems: accum.confirmedItems,
             totalRevenue,
+            confirmedRevenue,
+            joyJoyRevenue: accum.joyJoyRevenue,
+            returnedRevenue: accum.returnedRevenue,
             avgSalesPerShift: Math.round(avgSalesPerShift),
             basePay,
             commissionRate: rate,
